@@ -76,9 +76,14 @@
 	function onInput(): void {
 		if (busy) return;
 		clearTimeout(timer);
+		// Every keystroke invalidates the in-flight request and whatever the
+		// debounce is about to send: advance the sequence and abort, so a
+		// slow response for an older query cannot land after a newer one.
+		seq += 1;
+		abortInflight();
 		const q = prepareTypeaheadQuery(value);
 		if (q === null) {
-			abortInflight();
+			options = [];
 			close();
 			noteCount(0);
 			return;
@@ -99,8 +104,8 @@
 				{ q, limit: CONFIG.typeaheadLimit },
 				ctrl.signal
 			);
-			// A newer request took over (or the field stopped matching):
-			// its result wins, this one is ignored.
+			// A newer keystroke or request took over: its result wins,
+			// this one is ignored.
 			if (my !== seq || ctrl.signal.aborted) return;
 			options = parseTypeaheadActors(body, CONFIG.typeaheadLimit);
 			noteCount(options.length);

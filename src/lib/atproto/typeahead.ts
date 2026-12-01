@@ -32,9 +32,9 @@ export function prepareTypeaheadQuery(value: string): string | null {
 /**
  * The usable actors from a searchActorsTypeahead response: only entries
  * with a string did and a usable handle string (the AppView answers
- * "invalid" for a handle it no longer resolves). A missing actors array
- * or any other malformed shape yields an empty list, never a throw, and
- * the result is capped at `cap`.
+ * "handle.invalid" for a handle it can no longer verify). A missing
+ * actors array or any other malformed shape yields an empty list, never
+ * a throw, and the result is capped at `cap`.
  */
 export function parseTypeaheadActors(body: unknown, cap: number): TypeaheadActor[] {
 	if (!isRecord(body) || !Array.isArray(body['actors'])) return [];
@@ -46,7 +46,7 @@ export function parseTypeaheadActors(body: unknown, cap: number): TypeaheadActor
 		const did = entry['did'];
 		const handle = entry['handle'];
 		if (typeof did !== 'string' || typeof handle !== 'string') continue;
-		if (handle === 'invalid') continue;
+		if (handle === 'handle.invalid') continue;
 		const displayName = typeof entry['displayName'] === 'string' ? entry['displayName'] : null;
 		const avatar = typeof entry['avatar'] === 'string' ? entry['avatar'] : null;
 		out.push({ did, handle, displayName, avatar });

@@ -29,7 +29,7 @@ describe('parseTypeaheadActors', () => {
 		const body = {
 			actors: [
 				{ did: 'did:plc:a', handle: 'a.bsky.social' },
-				{ did: 'did:plc:b', handle: 'invalid' },
+				{ did: 'did:plc:b', handle: 'handle.invalid' },
 				{ handle: 'c.bsky.social' },
 				{ did: 42, handle: 'd.bsky.social' },
 				{ did: 'did:plc:e', handle: null },
@@ -41,6 +41,16 @@ describe('parseTypeaheadActors', () => {
 		expect(parseTypeaheadActors(body, 5)).toEqual([
 			{ did: 'did:plc:a', handle: 'a.bsky.social', displayName: null, avatar: null },
 			{ did: 'did:plc:f', handle: 'f.bsky.social', displayName: null, avatar: null }
+		]);
+	});
+
+	it('keeps a real handle that merely contains the word invalid', () => {
+		const body = {
+			actors: [{ did: 'did:plc:g', handle: 'invalid.example.com' }]
+		};
+
+		expect(parseTypeaheadActors(body, 5)).toEqual([
+			{ did: 'did:plc:g', handle: 'invalid.example.com', displayName: null, avatar: null }
 		]);
 	});
 

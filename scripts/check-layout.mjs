@@ -90,8 +90,9 @@
 // (aria-expanded true, the list at the field's width, rows at least 44 px,
 // the long name ellipsizing, no horizontal overflow), down + Enter fills the
 // field with the first handle and closes the list with focus kept in the
-// field, Escape closes it, a routed 503 shows no list and no error text, and
-// a routed empty result shows no list. The field is in the prerendered HTML
+// field, Escape closes it, deleting back to one character clears the stale
+// options so ArrowDown does not reopen them, a routed 503 shows no list and
+// no error text, and a routed empty result shows no list. The field is in the prerendered HTML
 // but the combobox role only appears after hydration, so the check waits for
 // it before typing, and never presses Enter unless the list is open (Enter
 // on a closed list would submit the form and start a real sign-in).
@@ -1512,6 +1513,24 @@ async function checkTypeahead(browser, colorScheme, width) {
 					`${label}${at}: list layout, down + Enter pick and Escape`,
 					false,
 					'list did not open; dependent checks skipped'
+				) && ok;
+		}
+		// Deleting back to one character must clear the options, so
+		// ArrowDown cannot reopen a list for a query the field no
+		// longer holds. The list is closed here (checkTypeaheadList
+		// ends on Escape) and the field holds "na".
+		if (listOpen) {
+			await input.press('Backspace');
+			await page.keyboard.press('ArrowDown');
+			const stale = await page.evaluate(() => ({
+				list: document.querySelector('#handle-suggestions') !== null,
+				expanded: document.querySelector('#handle').getAttribute('aria-expanded')
+			}));
+			ok =
+				report(
+					`${label}${at}: deleting to 1 character stops ArrowDown reopening`,
+					!stale.list && stale.expanded === 'false',
+					JSON.stringify(stale)
 				) && ok;
 		}
 		// A routed error: no list, no error text. The later route wins.
