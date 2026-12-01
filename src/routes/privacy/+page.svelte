@@ -73,7 +73,8 @@
 			talks directly to Bluesky: your Bluesky server (for your follows, lists and sign-in),
 			Bluesky's public API at public.api.bsky.app (which sees your account and the accounts being
 			checked), Bluesky's image server for profile pictures, and bsky.social to look up your handle
-			at sign-in. Those requests are covered by
+			at sign-in. On the sign-in page, the letters you type in the handle field are sent to
+			Bluesky's public API to suggest matching accounts. Those requests are covered by
 			<a
 				href="https://bsky.social/about/support/privacy-policy"
 				target="_blank"

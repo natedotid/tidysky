@@ -83,6 +83,24 @@
 // first label (and a last-column one, if there were one) is never clipped.
 // One demo scan per browser; the viewport is resized in place afterwards.
 //
+// It also checks the sign-in handle typeahead, fully offline through a
+// page.route fixture of five made-up accounts (one with a very long display
+// name, one without an avatar): at 360, 390 and 1280 px, in light and dark,
+// in both browsers, typing 2+ characters shows the five options
+// (aria-expanded true, the list at the field's width, rows at least 44 px,
+// the long name ellipsizing, no horizontal overflow), down + Enter fills the
+// field with the first handle and closes the list with focus kept in the
+// field, Escape closes it, a routed 503 shows no list and no error text, and
+// a routed empty result shows no list. The field is in the prerendered HTML
+// but the combobox role only appears after hydration, so the check waits for
+// it before typing, and never presses Enter unless the list is open (Enter
+// on a closed list would submit the form and start a real sign-in).
+//
+// Every context is also armed offline: all requests are routed, and any
+// request to a host other than the local preview server is aborted and
+// fails the run, so the check cannot drift onto the real network if the app
+// grows a call (data: and blob: URLs are local and allowed).
+//
 // The sheet, row and keyboard checks run in both Chromium and WebKit (the
 // WebKit run is the one that models Safari); WebKit also gets the
 // close-behavior suite.
@@ -152,6 +170,27 @@ const cspViolations = [];
 function watchConsole(page) {
 	page.on('console', (msg) => {
 		if (/content security policy/i.test(msg.text())) cspViolations.push(msg.text());
+	});
+}
+
+// The offline guard: the check must never touch the real network, so every
+// request is routed and anything to a host other than the local preview is
+// aborted and recorded. Register it before the per-check routes, so those
+// (the typeahead fixture) still win for their URLs.
+const offlineViolations = [];
+function guardOffline(page) {
+	page.route('**/*', (route) => {
+		const url = route.request().url();
+		if (url.startsWith('data:') || url.startsWith('blob:')) return route.continue();
+		let host = null;
+		try {
+			host = new URL(url).host;
+		} catch {
+			// Not an http(s) URL: nothing to compare.
+		}
+		if (host === `${HOST}:${PORT}`) return route.continue();
+		offlineViolations.push(url.slice(0, 200));
+		return route.abort();
 	});
 }
 
@@ -931,6 +970,7 @@ async function runPreview(browser, colorScheme) {
 	});
 	const page = await context.newPage();
 	watchConsole(page);
+	guardOffline(page);
 	let ok = true;
 	for (const width of [360, 390, 1280]) {
 		await page.setViewportSize({ width, height: HEIGHT });
@@ -952,6 +992,7 @@ async function runKeyboard(browser) {
 	const context = await browser.newContext({ viewport: { width: 1280, height: HEIGHT } });
 	const page = await context.newPage();
 	watchConsole(page);
+	guardOffline(page);
 	let ok = true;
 	const at = ' @ 1280px';
 	const firstSel = '[data-did] .open';
@@ -1029,6 +1070,7 @@ async function runKeyboard(browser) {
 	});
 	const tpage = await touch.newPage();
 	watchConsole(tpage);
+	guardOffline(tpage);
 	await settle(tpage, PREVIEW);
 	const btn = tpage.getByRole('button', { name: 'Keyboard shortcuts' });
 	const btnHidden =
@@ -1274,6 +1316,7 @@ async function runHourTicks(browser) {
 	const context = await browser.newContext({ viewport: { width: 360, height: HEIGHT } });
 	const page = await context.newPage();
 	watchConsole(page);
+	guardOffline(page);
 	await settle(page, INSIGHTS);
 	// One-viewport steps so the IntersectionObserver-gated chart mounts.
 	await scrollThrough(page);
@@ -1287,10 +1330,247 @@ async function runHourTicks(browser) {
 	return ok;
 }
 
+// The typeahead check is offline: the landing page's only network call is
+// the typeahead itself, so a page.route fixture answers it. The avatars are
+// data: URIs (the CSP allows them; no request leaves the machine).
+const TYPEAHEAD_URL = '**/xrpc/app.bsky.actor.searchActorsTypeahead*';
+const AVATAR =
+	'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGOwjeoCAAH5ASIlt5q+AAAAAElFTkSuQmCC';
+const TYPEAHEAD_FIXTURE = {
+	actors: [
+		{
+			did: 'did:plc:aaa0001',
+			handle: 'ada.example',
+			displayName: 'Ada Lovelace',
+			avatar: AVATAR
+		},
+		{
+			did: 'did:plc:bbb0002',
+			handle: 'grace.example',
+			displayName: 'Grace Hopper',
+			avatar: AVATAR
+		},
+		{
+			did: 'did:plc:ccc0003',
+			handle: 'longname.example',
+			displayName:
+				'An Account With a Very Long Display Name That Goes On and On Until It Ellipsizes',
+			avatar: AVATAR
+		},
+		{ did: 'did:plc:ddd0004', handle: 'noavatar.example', displayName: 'No Avatar' },
+		{ did: 'did:plc:eee0005', handle: 'plain.example', avatar: AVATAR }
+	]
+};
+
+async function listAppeared(page) {
+	try {
+		await page.waitForSelector('#handle-suggestions [role="option"]', { timeout: 5000 });
+		return true;
+	} catch {
+		return false;
+	}
+}
+
+/**
+ * The list is open after the first fill: check the layout, the down + Enter
+ * pick and the Escape close. Only called when the list is actually open, so
+ * Enter is never pressed on a closed list (which would submit the form).
+ */
+async function checkTypeaheadList(page, input, label, at) {
+	let ok = true;
+	const m = await page.evaluate(() => {
+		const input = document.querySelector('#handle');
+		const list = document.querySelector('#handle-suggestions');
+		const opts = [...document.querySelectorAll('#handle-suggestions [role="option"]')];
+		const ib = input.getBoundingClientRect();
+		const lb = list ? list.getBoundingClientRect() : null;
+		const long = opts.find((o) => (o.textContent ?? '').includes('Very Long Display Name'));
+		const name = long ? long.querySelector('.name') : null;
+		return {
+			count: opts.length,
+			expanded: input.getAttribute('aria-expanded'),
+			matchesField:
+				lb !== null && Math.abs(lb.left - ib.left) <= 1 && Math.abs(lb.right - ib.right) <= 1,
+			minRowHeight:
+				opts.length > 0 ? Math.min(...opts.map((o) => o.getBoundingClientRect().height)) : 0,
+			nameEllipsizes:
+				name !== null &&
+				name.scrollWidth > name.clientWidth &&
+				getComputedStyle(name).textOverflow === 'ellipsis',
+			fallbackShown: opts.some((o) => o.querySelector('.avatar.fallback') !== null),
+			overflow: document.documentElement.scrollWidth > window.innerWidth + 1
+		};
+	});
+	ok =
+		report(
+			`${label}${at}: 5 options with aria-expanded true`,
+			m.count === 5 && m.expanded === 'true',
+			JSON.stringify(m)
+		) && ok;
+	ok = report(`${label}${at}: list at the field's width`, m.matchesField) && ok;
+	ok =
+		report(
+			`${label}${at}: rows at least 44px tall`,
+			m.minRowHeight >= 44,
+			`min ${Math.round(m.minRowHeight)}px`
+		) && ok;
+	ok =
+		report(
+			`${label}${at}: long display name ellipsizes, avatar fallback shown`,
+			m.nameEllipsizes && m.fallbackShown,
+			JSON.stringify(m)
+		) && ok;
+	ok = report(`${label}${at}: no horizontal overflow`, !m.overflow) && ok;
+
+	// Down, Enter: the first handle fills the field, the list closes,
+	// focus stays in the field (Enter with a highlight must not submit).
+	await page.keyboard.press('ArrowDown');
+	await page.keyboard.press('Enter');
+	const picked = await page.evaluate(() => {
+		const input = document.querySelector('#handle');
+		return {
+			value: input.value,
+			listGone: document.querySelector('#handle-suggestions') === null,
+			expanded: input.getAttribute('aria-expanded'),
+			focused: document.activeElement === input
+		};
+	});
+	ok =
+		report(
+			`${label}${at}: down + Enter fills the field, closes the list, keeps focus`,
+			picked.value === TYPEAHEAD_FIXTURE.actors[0].handle &&
+				picked.listGone &&
+				picked.expanded === 'false' &&
+				picked.focused,
+			JSON.stringify(picked)
+		) && ok;
+
+	// Reopen, then Escape closes the list.
+	await input.fill('na');
+	if (await listAppeared(page)) {
+		await page.keyboard.press('Escape');
+		const esc = await page.evaluate(() => ({
+			listGone: document.querySelector('#handle-suggestions') === null,
+			expanded: document.querySelector('#handle').getAttribute('aria-expanded')
+		}));
+		ok =
+			report(
+				`${label}${at}: Escape closes the list`,
+				esc.listGone && esc.expanded === 'false',
+				JSON.stringify(esc)
+			) && ok;
+	} else {
+		ok = report(`${label}${at}: Escape closes the list`, false, 'list did not reopen') && ok;
+	}
+	return ok;
+}
+
+/**
+ * The sign-in handle typeahead, one fresh context per width (the error and
+ * empty routes are added last, so they win for the rest of the page's life):
+ * typing shows the five options, down + Enter picks the first, Escape
+ * closes, an error shows nothing, and no actors shows nothing.
+ */
+async function checkTypeahead(browser, colorScheme, width) {
+	const label = `handle typeahead (${colorScheme})`;
+	const at = ` @ ${width}px`;
+	const context = await browser.newContext({
+		viewport: { width, height: HEIGHT },
+		colorScheme
+	});
+	const page = await context.newPage();
+	watchConsole(page);
+	guardOffline(page);
+	let ok = true;
+	try {
+		await page.route(TYPEAHEAD_URL, (route) =>
+			route.fulfill({
+				status: 200,
+				contentType: 'application/json',
+				body: JSON.stringify(TYPEAHEAD_FIXTURE)
+			})
+		);
+		await page.goto(`${BASE}/`);
+		const input = page.locator('#handle');
+		// The field is in the prerendered HTML, but the combobox role only
+		// appears after hydration; waiting for it means the typing below
+		// reaches the app's handlers.
+		await page.waitForSelector('#handle[role="combobox"]', { timeout: 10_000 });
+
+		// Typing 2 or more characters shows the five options.
+		await input.fill('na');
+		const listOpen = await listAppeared(page);
+		ok = report(`${label}${at}: typing 2+ characters shows 5 options`, listOpen) && ok;
+		if (listOpen) {
+			ok = (await checkTypeaheadList(page, input, label, at)) && ok;
+		} else {
+			// The dependent checks need the list, and pressing Enter on a
+			// closed list would submit the form and start a real sign-in,
+			// so they fail and the keys are not pressed.
+			ok =
+				report(
+					`${label}${at}: list layout, down + Enter pick and Escape`,
+					false,
+					'list did not open; dependent checks skipped'
+				) && ok;
+		}
+		// A routed error: no list, no error text. The later route wins.
+		await page.route(TYPEAHEAD_URL, (route) =>
+			route.fulfill({
+				status: 503,
+				contentType: 'application/json',
+				body: JSON.stringify({ error: 'TooManyRequests', message: 'Too many requests' })
+			})
+		);
+		await input.fill('');
+		await input.fill('na');
+		await page.waitForTimeout(400); // debounce + the failed request
+		const err = await page.evaluate(() => ({
+			list: document.querySelector('#handle-suggestions') !== null,
+			formText: document.querySelector('form.signin')?.textContent ?? ''
+		}));
+		ok =
+			report(
+				`${label}${at}: an error shows no list and no error text`,
+				!err.list && !/rate|limit|error|failed|could not/i.test(err.formText),
+				JSON.stringify(err)
+			) && ok;
+
+		// A routed empty result: no list.
+		await page.route(TYPEAHEAD_URL, (route) =>
+			route.fulfill({
+				status: 200,
+				contentType: 'application/json',
+				body: JSON.stringify({ actors: [] })
+			})
+		);
+		await input.fill('');
+		await input.fill('na');
+		await page.waitForTimeout(400);
+		const empty = await page.evaluate(() => document.querySelector('#handle-suggestions') !== null);
+		ok = report(`${label}${at}: no actors means no list`, !empty) && ok;
+		return ok;
+	} finally {
+		await context.close();
+	}
+}
+
+/** The typeahead suite, in light and dark at the phone widths and a desktop width. */
+async function runTypeahead(browser) {
+	let ok = true;
+	for (const colorScheme of ['light', 'dark']) {
+		for (const width of [360, 390, 1280]) {
+			if (!(await checkTypeahead(browser, colorScheme, width))) ok = false;
+		}
+	}
+	return ok;
+}
+
 async function runYouHourChart(browser, width) {
 	const context = await browser.newContext({ viewport: { width, height: HEIGHT } });
 	const page = await context.newPage();
 	watchConsole(page);
+	guardOffline(page);
 	await settle(page, SHORT_FEED);
 	await page.getByRole('button', { name: 'You', exact: true }).click();
 	await page.waitForTimeout(300);
@@ -1337,6 +1617,7 @@ async function runFullWidth(browser, width) {
 	const context = await browser.newContext({ viewport: { width, height: HEIGHT } });
 	const page = await context.newPage();
 	watchConsole(page);
+	guardOffline(page);
 	let ok = true;
 	for (const entry of PAGES) {
 		if (!(await checkTab(page, entry.url, entry))) ok = false;
@@ -1386,6 +1667,7 @@ async function runSheetRowsWidth(browser, width) {
 	const context = await browser.newContext({ viewport: { width, height: HEIGHT } });
 	const page = await context.newPage();
 	watchConsole(page);
+	guardOffline(page);
 	let ok = true;
 	for (const entry of CLEANUP_PAGES) {
 		await settle(page, entry);
@@ -1417,6 +1699,7 @@ async function runMobile(browser) {
 	});
 	const mpage = await mobile.newPage();
 	watchConsole(mpage);
+	guardOffline(mpage);
 	const ok = await checkSheetsClose(mpage);
 	await mobile.close();
 	return ok;
@@ -1474,6 +1757,10 @@ async function main() {
 				// Keyboard shortcuts in Clean up, desktop-like at 1280 px,
 				// and the shortcuts button hidden on touch at 390 px.
 				if (!(await runKeyboard(browser))) ok = false;
+				// The sign-in handle typeahead, offline through a routed
+				// fixture: light and dark at the phone widths and a desktop
+				// width (one fresh context per width).
+				if (!(await runTypeahead(browser))) ok = false;
 			} finally {
 				await browser.close();
 			}
@@ -1484,6 +1771,11 @@ async function main() {
 	if (cspViolations.length > 0) {
 		log('FAIL CSP violations:');
 		for (const line of cspViolations) log(`   ${line}`);
+		ok = false;
+	}
+	if (offlineViolations.length > 0) {
+		log('FAIL requests to other hosts (the check is offline):');
+		for (const url of offlineViolations) log(`   ${url}`);
 		ok = false;
 	}
 	if (!ok) {

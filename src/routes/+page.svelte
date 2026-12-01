@@ -2,6 +2,7 @@
 	import { resolve } from '$app/paths';
 
 	import { session } from '#lib/atproto/session.svelte';
+	import HandleTypeahead from '#lib/ui/HandleTypeahead.svelte';
 	import LogoMark from '#lib/ui/LogoMark.svelte';
 
 	let handle = $state('');
@@ -44,17 +45,7 @@
 
 	<form class="signin card" onsubmit={submit}>
 		<label for="handle">Your Bluesky handle</label>
-		<input
-			id="handle"
-			name="handle"
-			type="text"
-			bind:value={handle}
-			placeholder="you.bsky.social"
-			autocomplete="username"
-			autocapitalize="none"
-			spellcheck="false"
-			disabled={busy}
-		/>
+		<HandleTypeahead bind:value={handle} {busy} />
 		<button type="submit" class="btn-primary" disabled={busy}>Sign in with Bluesky</button>
 
 		{#if session.error}
@@ -63,8 +54,8 @@
 	</form>
 
 	<p class="reassure">
-		You'll approve TidySky on Bluesky's own sign-in page. We never see your password. Everything
-		stays on this device.
+		You'll approve TidySky on your Bluesky server's sign-in page. TidySky never sees your password,
+		and what it reads about your account stays on this device.
 	</p>
 
 	<a class="btn btn-secondary demo-try" href={resolve('/insights?demo=1')}>
@@ -198,21 +189,6 @@
 
 	.signin label {
 		font-weight: 600;
-	}
-
-	.signin input {
-		min-height: var(--tap);
-		padding: 0 var(--space-md);
-		font: inherit;
-		color: var(--color-text);
-		background: var(--color-bg);
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-md);
-		width: 100%;
-	}
-
-	.signin input::placeholder {
-		color: var(--color-text-muted);
 	}
 
 	.signin button {
