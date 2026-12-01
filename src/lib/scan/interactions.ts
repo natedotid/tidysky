@@ -45,9 +45,10 @@ const TID_ALPHABET = '234567abcdefghijklmnopqrstuvwxyz';
  * When a record was written to its repo, in milliseconds, from its rkey. An
  * rkey is a TID: 13 characters of base32-sortable encoding a 64-bit number
  * whose top bit is 0 and whose next 53 bits are microseconds since the Unix
- * epoch (the last 10 bits are a clock id). The server sets the TID, so
- * unlike createdAt it cannot be backdated. Null for anything that is not a
- * valid TID.
+ * epoch (the last 10 bits are a clock id). The server normally sets the TID
+ * when the record is written, so it is a better guide to write time than
+ * createdAt, which an import can backdate. It is not a guarantee: an app may
+ * choose its own key. Null for anything that is not a valid TID.
  */
 export function tidToMs(rkey: string): number | null {
 	if (rkey.length !== 13) return null;
@@ -192,8 +193,8 @@ function note(per: Map<string, Acc>, target: InteractionTarget): void {
  * True when a first page clearly came back oldest first: the first record
  * was written to the repo before the last one was. Ordering by write time
  * (the rkey TID), not createdAt, because imported records carry old
- * createdAt values but repo-new TIDs. A tie or a missing time leaves the
- * default (newest first) assumption in place.
+ * createdAt values but usually repo-new TIDs. A tie or a missing time leaves
+ * the default (newest first) assumption in place.
  */
 function isOldestFirst(records: OwnRecord[]): boolean {
 	if (records.length < 2) return false;
@@ -246,9 +247,9 @@ export async function collectInteractions(
 			// Newest first only: a whole page written to the repo before the
 			// window means every older page is older still. The write time
 			// (rkey TID) is the order the server pages in, so it is the right
-			// thing to stop on: imported records are written recently even
-			// though their createdAt is old, and must not end the read. One
-			// out-of-order record must not stop us: the whole page has to
+			// thing to stop on: imported records are usually written recently
+			// even though their createdAt is old, and must not end the read.
+			// One out-of-order record must not stop us: the whole page has to
 			// be old.
 			const written = records.map((r) => writtenAt(r));
 			if (!reverse && written.every((t) => t !== null && t < windowStartMs)) break;

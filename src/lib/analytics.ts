@@ -8,7 +8,7 @@ const SITE_ID = 'FRPVRYEB';
 const SCRIPT_SRC = 'https://cdn.usefathom.com/script.js';
 export const ANALYTICS_HOST = 'tidysky.io';
 
-/** The only event names TidySky sends (fix 15). Never put handles, DIDs, counts or filter text in an event. */
+/** The only event names TidySky sends. Never put handles, DIDs, counts or filter text in an event. */
 export type AnalyticsEvent =
 	| 'Sign in'
 	| 'Demo started'

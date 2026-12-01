@@ -120,8 +120,8 @@
 			follows are muted or blocked by a moderation list it subscribes to, and which of them block
 			it. TidySky reads that from the same profile read it already does, so it needs no extra
 			permission. A list mute or list block wins over a follow, so their posts never reach you.
-			While a block applies in either direction, Bluesky hides whether they follow you back, so
-			TidySky shows follow-back as unknown instead of guessing.
+			While a block applies in either direction, the profile data doesn't say whether they follow
+			you back, so TidySky shows follow-back as unknown instead of guessing.
 		</p>
 	</section>
 
