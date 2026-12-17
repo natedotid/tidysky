@@ -1472,6 +1472,95 @@ async function checkTypeaheadList(page, input, label, at) {
  * typing shows the five options, down + Enter picks the first, Escape
  * closes, an error shows nothing, and no actors shows nothing.
  */
+/**
+ * The "What's this?" link under the sign-in button: what it points at, how
+ * it opens, where it sits inside the card, and that Tab from the field
+ * reaches it with a visible outline. The link is never clicked: a check
+ * only reads the page, and the offline guard would abort any request it
+ * made anyway.
+ */
+async function checkWhatsThisLink(page, label, at) {
+	let ok = true;
+	const link = page.getByRole('link', { name: /^What's this\?/ });
+	const count = await link.count();
+	ok =
+		report(
+			`${label}${at}: the sign-in explainer link is exposed as a link`,
+			count === 1,
+			`found ${count} links whose name starts with "What's this?"`
+		) && ok;
+	if (count !== 1) return false;
+
+	const attrs = await link.evaluate((el) => ({
+		href: el.getAttribute('href'),
+		target: el.getAttribute('target'),
+		rel: el.getAttribute('rel') ?? ''
+	}));
+	ok =
+		report(
+			`${label}${at}: the link points at the explainer and opens a new tab with noopener`,
+			attrs.href === 'https://whatistheatmosphere.com/#signing-in' &&
+				attrs.target === '_blank' &&
+				attrs.rel.split(/\s+/).includes('noopener'),
+			`href=${attrs.href} target=${attrs.target} rel="${attrs.rel}"`
+		) && ok;
+
+	const box = await page.evaluate(() => {
+		const card = document.querySelector('form.signin');
+		const button = card?.querySelector('button[type="submit"]');
+		const el = document.querySelector('.whats-this');
+		if (card === null || button === null || el === null) return null;
+		const c = card.getBoundingClientRect();
+		const b = button.getBoundingClientRect();
+		const l = el.getBoundingClientRect();
+		return {
+			inside:
+				l.top >= c.top - 1 &&
+				l.bottom <= c.bottom + 1 &&
+				l.left >= c.left - 1 &&
+				l.right <= c.right + 1,
+			below: l.top >= b.bottom - 1,
+			height: l.height,
+			overflow: document.documentElement.scrollWidth > window.innerWidth + 1
+		};
+	});
+	ok =
+		report(
+			`${label}${at}: the link sits inside the sign-in card, below the button, at least 24px tall`,
+			box !== null && box.inside && box.below && box.height >= 24,
+			box === null
+				? 'the card, the button or the link is missing'
+				: `inside=${box.inside} below=${box.below} height=${Math.round(box.height)}px`
+		) && ok;
+	ok = report(`${label}${at}: no horizontal overflow`, box !== null && !box.overflow) && ok;
+
+	// Keyboard: from the handle field, Tab reaches the button, then the
+	// link, and the focused link carries the global focus outline. The
+	// typeahead's Tab handler only closes an open list; with the list
+	// closed the key keeps its native focus move.
+	await page.locator('#handle').focus();
+	await page.keyboard.press('Tab');
+	const onButton = await page.evaluate(
+		() =>
+			document.activeElement instanceof HTMLButtonElement &&
+			document.activeElement.getAttribute('type') === 'submit'
+	);
+	await page.keyboard.press('Tab');
+	const onLink = await page.evaluate(() => {
+		const el = document.activeElement;
+		if (!(el instanceof HTMLElement) || !el.classList.contains('whats-this')) return false;
+		const cs = getComputedStyle(el);
+		return cs.outlineStyle !== 'none' && parseFloat(cs.outlineWidth) >= 2;
+	});
+	ok =
+		report(
+			`${label}${at}: Tab from the field reaches the button, then the link, with a visible outline`,
+			onButton && onLink,
+			`first Tab landed on the submit button=${onButton}, second on the link=${onLink}`
+		) && ok;
+	return ok;
+}
+
 async function checkTypeahead(browser, colorScheme, width) {
 	const label = `handle typeahead (${colorScheme})`;
 	const at = ` @ ${width}px`;
@@ -1497,6 +1586,10 @@ async function checkTypeahead(browser, colorScheme, width) {
 		// appears after hydration; waiting for it means the typing below
 		// reaches the app's handlers.
 		await page.waitForSelector('#handle[role="combobox"]', { timeout: 10_000 });
+
+		// The explainer link under the button, checked before anything is
+		// typed, while the form is in its resting state.
+		ok = (await checkWhatsThisLink(page, label, at)) && ok;
 
 		// Typing 2 or more characters shows the five options.
 		await input.fill('na');
