@@ -97,6 +97,29 @@
 // it before typing, and never presses Enter unless the list is open (Enter
 // on a closed list would submit the form and start a real sign-in).
 //
+// The same pass also checks the "What's this?" link under the sign-in
+// button at each width: it is exposed as a link whose name starts with
+// "What's this?", it points at the plain-language sign-in explainer and
+// opens in a new tab with noopener, it sits inside the sign-in card below
+// the button at least 24 px tall, nothing overflows horizontally, and Tab
+// from the handle field reaches the button and then the link, each with a
+// visible focus outline. The link is never clicked.
+//
+// It also checks the wide-screen header navigation and the tab bar's
+// switch at 768 px. In demo mode, light and dark, in both browsers, on all
+// four app pages at 1280 and 768 px: the header is visible, the tab bar is
+// not, exactly one nav link is marked current and it is the right one, the
+// header's left edge lines up with the page heading's, and nothing
+// overflows horizontally. On Clean up's one-way preset at 1280 px: Tab
+// reaches the TidySky link (after nothing but the demo banner's "Exit
+// demo" button) and then the four nav links in order, each with a visible
+// outline; scrolled to the end of the list the last row is fully in view
+// and uncovered; and with a row selected the selection bar sits 8 px above
+// the window's bottom edge, not one tab bar height above it. At 767, 390
+// and 360 px the tab bar is visible and the header is not. Signed out at
+// 1280 px, the public pages (landing, Methodology, Privacy, not-found)
+// show neither.
+//
 // Every context is also armed offline: all requests are routed, and any
 // request to a host other than the local preview server is aborted and
 // fails the run, so the check cannot drift onto the real network if the app
@@ -1678,6 +1701,299 @@ async function runTypeahead(browser) {
 	return ok;
 }
 
+// The four app pages, in visit order, and the nav item each one makes
+// current. Clean up's one-way preset is last: its rows are what the
+// selection bar and last-row checks need, and visiting it last leaves that
+// page loaded for them.
+const HEADER_PAGES = [
+	{ entry: INSIGHTS, route: '/insights' },
+	{ entry: PAGES.find((e) => e.url === '/lists?demo=1'), route: '/lists' },
+	{ entry: PAGES.find((e) => e.url === '/settings?demo=1'), route: '/settings' },
+	{ entry: PREVIEW, route: '/cleanup' }
+];
+
+/**
+ * One width's header checks on the current page: at 768 px and up the
+ * header is visible and the tab bar is not, exactly one nav link is marked
+ * current and it is the right one, the header's left edge lines up with
+ * the page heading's, and nothing overflows horizontally.
+ */
+async function checkHeaderAt(page, width, route, label) {
+	await page.setViewportSize({ width, height: HEIGHT });
+	await page.waitForTimeout(100); // the media queries and layout settle
+	const m = await page.evaluate(() => {
+		const visible = (sel) => {
+			const el = document.querySelector(sel);
+			if (el === null) return false;
+			const cs = getComputedStyle(el);
+			if (cs.display === 'none' || cs.visibility === 'hidden') return false;
+			const r = el.getBoundingClientRect();
+			return r.width > 0 && r.height > 0;
+		};
+		const nav = document.querySelector('.site-header nav[aria-label="Main"]');
+		const current = nav === null ? [] : [...nav.querySelectorAll('a[aria-current="page"]')];
+		const brand = document.querySelector('.site-header .brand');
+		const h1 = document.querySelector('.page h1');
+		return {
+			headerVisible: visible('.site-header'),
+			tabbarVisible: visible('.tabbar'),
+			currentCount: current.length,
+			currentHref: current.length === 1 ? current[0].getAttribute('href') : null,
+			brandLeft: brand === null ? null : brand.getBoundingClientRect().left,
+			h1Left: h1 === null ? null : h1.getBoundingClientRect().left,
+			overflow: document.documentElement.scrollWidth > window.innerWidth + 1
+		};
+	});
+	const at = ` @ ${width}px`;
+	let ok = true;
+	ok =
+		report(
+			`${label}${at}: the header is visible and the tab bar is not`,
+			m.headerVisible && !m.tabbarVisible,
+			`header=${m.headerVisible} tabbar=${m.tabbarVisible}`
+		) && ok;
+	ok =
+		report(
+			`${label}${at}: exactly one nav link is current, and it is ${route}`,
+			m.currentCount === 1 && m.currentHref === route,
+			`currentCount=${m.currentCount} currentHref=${m.currentHref}`
+		) && ok;
+	ok =
+		report(
+			`${label}${at}: the header's left edge lines up with the page heading's`,
+			m.brandLeft !== null && m.h1Left !== null && Math.abs(m.brandLeft - m.h1Left) <= 1,
+			`brandLeft=${m.brandLeft} h1Left=${m.h1Left}`
+		) && ok;
+	ok = report(`${label}${at}: no horizontal overflow`, !m.overflow) && ok;
+	return ok;
+}
+
+/** Below the breakpoint: the tab bar is visible, the header is not. */
+async function checkTabBarAt(page, width, label) {
+	await page.setViewportSize({ width, height: HEIGHT });
+	await page.waitForTimeout(100);
+	const m = await page.evaluate(() => {
+		const visible = (sel) => {
+			const el = document.querySelector(sel);
+			if (el === null) return false;
+			const cs = getComputedStyle(el);
+			if (cs.display === 'none' || cs.visibility === 'hidden') return false;
+			const r = el.getBoundingClientRect();
+			return r.width > 0 && r.height > 0;
+		};
+		return {
+			headerVisible: visible('.site-header'),
+			tabbarVisible: visible('.tabbar'),
+			overflow: document.documentElement.scrollWidth > window.innerWidth + 1
+		};
+	});
+	const at = ` @ ${width}px`;
+	let ok = true;
+	ok =
+		report(
+			`${label}${at}: the tab bar is visible and the header is not`,
+			m.tabbarVisible && !m.headerVisible,
+			`tabbar=${m.tabbarVisible} header=${m.headerVisible}`
+		) && ok;
+	ok = report(`${label}${at}: no horizontal overflow`, !m.overflow) && ok;
+	return ok;
+}
+
+/**
+ * Tab order at 1280 px on the Clean up page: from the top of the page, Tab
+ * reaches the brand link, then the four nav links in order, each with the
+ * global focus outline. In demo mode the banner's "Exit demo" button comes
+ * first, and that is the only thing allowed before the brand link.
+ */
+async function checkHeaderTabOrder(page, label) {
+	const stops = [];
+	for (let i = 0; i < 8; i++) {
+		await page.keyboard.press('Tab');
+		stops.push(
+			await page.evaluate(() => {
+				const el = document.activeElement;
+				if (!(el instanceof HTMLElement)) return null;
+				const cs = getComputedStyle(el);
+				return {
+					text: (el.textContent ?? '').trim().replace(/\s+/g, ' ').slice(0, 40),
+					inHeader: el.closest('.site-header') !== null,
+					isBrand: el.classList.contains('brand'),
+					outline: cs.outlineStyle !== 'none' && parseFloat(cs.outlineWidth) >= 2
+				};
+			})
+		);
+	}
+	const texts = stops.map((s) => (s === null ? '?' : s.text));
+	const brandAt = stops.findIndex((s) => s !== null && s.inHeader && s.isBrand);
+	let ok = true;
+	const before = stops.slice(0, brandAt === -1 ? stops.length : brandAt);
+	ok =
+		report(
+			`${label}: Tab reaches the TidySky link, after nothing but "Exit demo"`,
+			brandAt !== -1 && before.every((s) => s !== null && s.text === 'Exit demo'),
+			`stops: ${JSON.stringify(texts)}`
+		) && ok;
+	if (brandAt === -1) return false;
+	const nav = stops.slice(brandAt + 1, brandAt + 5);
+	const expected = ['Insights', 'Clean up', 'Lists', 'Settings'];
+	ok =
+		report(
+			`${label}: the four nav links follow in order, each with a visible outline`,
+			nav.length === 4 &&
+				nav.every((s, i) => s !== null && s.inHeader && s.text === expected[i] && s.outline),
+			`stops: ${JSON.stringify(texts)}`
+		) && ok;
+	return ok;
+}
+
+/**
+ * The end of the Clean up list at 1280 px: scrolled to the bottom, the
+ * last row is fully in view and nothing covers it. The header is not
+ * sticky and the tab bar is gone, so there is no fixed furniture at the
+ * bottom of the window to hide behind.
+ */
+async function checkLastRowVisible(page, label) {
+	const m = await page.evaluate(() => {
+		const rows = document.querySelectorAll('[data-did]');
+		const el = rows[rows.length - 1];
+		if (el === undefined) return null;
+		const r = el.getBoundingClientRect();
+		const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+		return {
+			top: Math.round(r.top),
+			bottom: Math.round(r.bottom),
+			innerHeight: window.innerHeight,
+			covered: hit !== null && !el.contains(hit)
+		};
+	});
+	return report(
+		`${label}: the last row is fully in view at the end of the list, uncovered`,
+		m !== null && m.top < m.innerHeight && m.bottom <= m.innerHeight + 1 && !m.covered,
+		m === null ? 'no rows rendered' : JSON.stringify(m)
+	);
+}
+
+/**
+ * The selection bar at 1280 px: with the tab bar gone (--tabbar-h: 0), the
+ * bar sits --space-sm (8 px) above the window's bottom edge, not one tab
+ * bar height above it. The caller has selected a row and waited for the
+ * bar.
+ */
+async function checkSelectionBarBottom(page, label) {
+	const box = await page.evaluate(() => {
+		const el = document.querySelector('[aria-label="Selection actions"]');
+		if (el === null) return null;
+		const r = el.getBoundingClientRect();
+		return { bottom: Math.round(r.bottom), innerHeight: window.innerHeight };
+	});
+	const gap = box === null ? null : box.innerHeight - box.bottom;
+	return report(
+		`${label}: the selection bar sits 8px above the window's bottom edge`,
+		box !== null && gap !== null && gap >= 3 && gap <= 13,
+		box === null ? 'the selection bar is missing' : `gap=${gap}px innerHeight=${box.innerHeight}`
+	);
+}
+
+/**
+ * The header suite in one color scheme, in one context: the four app pages
+ * at 1280 and 768 px, the Clean up page's keyboard order, selection bar
+ * and list end at 1280 px, then the tab bar's side of the switch at 767,
+ * 390 and 360 px. One demo scan runs, on the first page.
+ */
+async function checkHeaderNavApp(browser, colorScheme) {
+	const context = await browser.newContext({
+		viewport: { width: 1280, height: HEIGHT },
+		colorScheme
+	});
+	const page = await context.newPage();
+	watchConsole(page);
+	guardOffline(page);
+	let ok = true;
+	const label = `header nav (${colorScheme})`;
+
+	for (const { entry, route } of HEADER_PAGES) {
+		await settle(page, entry);
+		if (!(await checkHeaderAt(page, 1280, route, label))) ok = false;
+		if (!(await checkHeaderAt(page, 768, route, label))) ok = false;
+	}
+
+	// The loop ends on Clean up's one-way preset at 768 px; back to 1280
+	// for the interactive checks.
+	await page.setViewportSize({ width: 1280, height: HEIGHT });
+	await page.waitForTimeout(150);
+	await page.evaluate(() => {
+		window.scrollTo(0, 0);
+		if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+	});
+	if (!(await checkHeaderTabOrder(page, label))) ok = false;
+
+	// The end of the list.
+	await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+	await page.waitForTimeout(400); // the virtual list renders the end window
+	if (!(await checkLastRowVisible(page, label))) ok = false;
+
+	// Select the first row: the selection bar appears.
+	await page.evaluate(() => window.scrollTo(0, 0));
+	const firstCheck = page.locator('[data-did] input[type="checkbox"]').first();
+	await firstCheck.scrollIntoViewIfNeeded();
+	await firstCheck.click();
+	await page.waitForSelector('[aria-label="Selection actions"]', { timeout: 5000 });
+	await page.waitForTimeout(150); // the sticky bar settles
+	if (!(await checkSelectionBarBottom(page, label))) ok = false;
+
+	// Below the breakpoint the tab bar is back and the header is gone.
+	for (const width of [767, 390, 360]) {
+		if (!(await checkTabBarAt(page, width, label))) ok = false;
+	}
+
+	await context.close();
+	return ok;
+}
+
+/** The public pages signed out at 1280 px: neither the header nor the tab bar. */
+async function checkHeaderNavPublic(browser) {
+	const context = await browser.newContext({ viewport: { width: 1280, height: HEIGHT } });
+	const page = await context.newPage();
+	watchConsole(page);
+	guardOffline(page);
+	let ok = true;
+	for (const url of ['/', '/methodology', '/privacy', '/this-page-does-not-exist']) {
+		await page.goto(`${BASE}${url}`, { waitUntil: 'load' });
+		// The not-found page is rendered client-side by the SPA fallback;
+		// give hydration a moment on every page.
+		await page.waitForTimeout(800);
+		const m = await page.evaluate(() => {
+			const visible = (sel) => {
+				const el = document.querySelector(sel);
+				if (el === null) return false;
+				const cs = getComputedStyle(el);
+				if (cs.display === 'none' || cs.visibility === 'hidden') return false;
+				const r = el.getBoundingClientRect();
+				return r.width > 0 && r.height > 0;
+			};
+			return { header: visible('.site-header'), tabbar: visible('.tabbar') };
+		});
+		ok =
+			report(
+				`header nav: ${url} @ 1280px shows neither the header nor the tab bar`,
+				!m.header && !m.tabbar,
+				`header=${m.header} tabbar=${m.tabbar}`
+			) && ok;
+	}
+	await context.close();
+	return ok;
+}
+
+/** The header navigation suite: light and dark, then the public pages. */
+async function runHeaderNav(browser) {
+	let ok = true;
+	for (const colorScheme of ['light', 'dark']) {
+		if (!(await checkHeaderNavApp(browser, colorScheme))) ok = false;
+	}
+	if (!(await checkHeaderNavPublic(browser))) ok = false;
+	return ok;
+}
+
 async function runYouHourChart(browser, width) {
 	const context = await browser.newContext({ viewport: { width, height: HEIGHT } });
 	const page = await context.newPage();
@@ -1873,6 +2189,10 @@ async function main() {
 				// fixture: light and dark at the phone widths and a desktop
 				// width (one fresh context per width).
 				if (!(await runTypeahead(browser))) ok = false;
+				// The wide-screen header nav and the tab bar's switch at
+				// 768 px: light and dark, in both browsers, plus the public
+				// pages signed out.
+				if (!(await runHeaderNav(browser))) ok = false;
 			} finally {
 				await browser.close();
 			}

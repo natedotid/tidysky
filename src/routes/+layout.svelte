@@ -16,6 +16,7 @@
 	import { cleanupState } from '#lib/cleanup/cleanup-state.svelte';
 	import { deleteDatabase } from '#lib/db/store';
 	import { scanState } from '#lib/scan/scan-state.svelte';
+	import AppHeader from '#lib/ui/AppHeader.svelte';
 	import TabBar from '#lib/ui/TabBar.svelte';
 
 	let { children }: LayoutProps = $props();
@@ -154,10 +155,13 @@
 			<button type="button" class="demo-exit" onclick={exitDemo}>Exit demo</button>
 		</div>
 	{/if}
-	<!-- The tab bar stays on app routes even while an error renders there,
-	     but a 404 lands on a public URL: the error page follows the layout's
-	     public/app split and renders without the tab bar. -->
+	<!-- The tab bar and the wide-screen header stay on app routes even while
+	     an error renders there, but a 404 lands on a public URL: the error
+	     page follows the layout's public/app split and renders without
+	     either. CSS shows one of them: the header from 768px up, the tab
+	     bar below. -->
 	{#if authed && (page.status === 200 || isAppRoute(page.url.pathname))}
+		<AppHeader />
 		<TabBar />
 	{/if}
 	<main>

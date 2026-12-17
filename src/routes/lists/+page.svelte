@@ -214,7 +214,9 @@
 	.page {
 		max-width: 720px;
 		margin: 0 auto;
-		padding: 0 var(--space-md) 96px;
+		/* Room for the tab bar (64px) plus the usual page gutter; the tab
+		   bar hides from 768px up, where --tabbar-h goes to 0. */
+		padding: 0 var(--space-md) calc(var(--tabbar-h) + var(--space-xl));
 	}
 	.app-header {
 		display: flex;

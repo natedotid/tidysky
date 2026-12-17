@@ -2,9 +2,11 @@
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 
+	import { isCurrent } from './nav';
+
 	/** True when the current URL is this tab or anything nested under it. */
 	function current(href: string): boolean {
-		return page.url.pathname === href || page.url.pathname.startsWith(`${href}/`);
+		return isCurrent(page.url.pathname, href);
 	}
 </script>
 
@@ -140,5 +142,15 @@
 		right: 0;
 		height: 3px;
 		background: var(--color-accent);
+	}
+
+	/* From 768px up the header nav (AppHeader.svelte) takes over and this
+	   bar hides; display:none also removes it from the accessibility tree,
+	   so only one "Main" nav is ever exposed. Keep the 768px in sync with
+	   the media queries in AppHeader.svelte and tokens.css. */
+	@media (min-width: 768px) {
+		.tabbar {
+			display: none;
+		}
 	}
 </style>

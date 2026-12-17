@@ -78,3 +78,14 @@
 	--chart-4: #8a94a6;
 	--chart-5: #c3a0e6;
 }
+
+/* From 768px up the tab bar hides and the header nav takes over, so the
+   space reserved for the tab bar goes to zero. Everything that reserves
+   room for the bar (.page's bottom padding, the selection bar's offset,
+   the Lists page's bottom padding) reads this token. Keep the 768px in
+   sync with the media queries in TabBar.svelte and AppHeader.svelte. */
+@media (min-width: 768px) {
+	:root {
+		--tabbar-h: 0px;
+	}
+}
