@@ -1495,6 +1495,18 @@ async function checkTypeaheadList(page, input, label, at) {
  * typing shows the five options, down + Enter picks the first, Escape
  * closes, an error shows nothing, and no actors shows nothing.
  */
+
+/**
+ * One step through the focus order. WebKit's default Tab skips links and
+ * buttons, so focus never reaches them there; the helper presses Alt+Tab
+ * (Option+Tab) in WebKit, which steps through every focusable element,
+ * and a plain Tab in Chromium. The typeahead's key handler ignores Alt
+ * combos, so the handle field does not interfere either way.
+ */
+async function pressTab(browser, page) {
+	await page.keyboard.press(browser.browserType().name() === 'webkit' ? 'Alt+Tab' : 'Tab');
+}
+
 /**
  * The "What's this?" link under the sign-in button: what it points at, how
  * it opens, where it sits inside the card, and that Tab from the field
@@ -1502,7 +1514,7 @@ async function checkTypeaheadList(page, input, label, at) {
  * only reads the page, and the offline guard would abort any request it
  * made anyway.
  */
-async function checkWhatsThisLink(page, label, at) {
+async function checkWhatsThisLink(browser, page, label, at) {
 	let ok = true;
 	const link = page.getByRole('link', { name: /^What's this\?/ });
 	const count = await link.count();
@@ -1557,18 +1569,18 @@ async function checkWhatsThisLink(page, label, at) {
 		) && ok;
 	ok = report(`${label}${at}: no horizontal overflow`, box !== null && !box.overflow) && ok;
 
-	// Keyboard: from the handle field, Tab reaches the button, then the
-	// link, and the focused link carries the global focus outline. The
-	// typeahead's Tab handler only closes an open list; with the list
-	// closed the key keeps its native focus move.
+	// Keyboard: from the handle field, pressTab steps the focus to the
+	// button, then the link, and the focused link carries the global focus
+	// outline. The typeahead's handler ignores Alt combos and, for a plain
+	// Tab, only closes an open list, so the field does not interfere.
 	await page.locator('#handle').focus();
-	await page.keyboard.press('Tab');
+	await pressTab(browser, page);
 	const onButton = await page.evaluate(
 		() =>
 			document.activeElement instanceof HTMLButtonElement &&
 			document.activeElement.getAttribute('type') === 'submit'
 	);
-	await page.keyboard.press('Tab');
+	await pressTab(browser, page);
 	const onLink = await page.evaluate(() => {
 		const el = document.activeElement;
 		if (!(el instanceof HTMLElement) || !el.classList.contains('whats-this')) return false;
@@ -1612,7 +1624,7 @@ async function checkTypeahead(browser, colorScheme, width) {
 
 		// The explainer link under the button, checked before anything is
 		// typed, while the form is in its resting state.
-		ok = (await checkWhatsThisLink(page, label, at)) && ok;
+		ok = (await checkWhatsThisLink(browser, page, label, at)) && ok;
 
 		// Typing 2 or more characters shows the five options.
 		await input.fill('na');
@@ -1800,15 +1812,16 @@ async function checkTabBarAt(page, width, label) {
 }
 
 /**
- * Tab order at 1280 px on the Clean up page: from the top of the page, Tab
- * reaches the brand link, then the four nav links in order, each with the
- * global focus outline. In demo mode the banner's "Exit demo" button comes
- * first, and that is the only thing allowed before the brand link.
+ * Tab order at 1280 px on the Clean up page: from the top of the page,
+ * pressTab steps the focus to the brand link, then the four nav links in
+ * order, each with the global focus outline. In demo mode the banner's
+ * "Exit demo" button comes first, and that is the only thing allowed
+ * before the brand link.
  */
-async function checkHeaderTabOrder(page, label) {
+async function checkHeaderTabOrder(browser, page, label) {
 	const stops = [];
 	for (let i = 0; i < 8; i++) {
-		await page.keyboard.press('Tab');
+		await pressTab(browser, page);
 		stops.push(
 			await page.evaluate(() => {
 				const el = document.activeElement;
@@ -1918,14 +1931,12 @@ async function checkHeaderNavApp(browser, colorScheme) {
 	}
 
 	// The loop ends on Clean up's one-way preset at 768 px; back to 1280
-	// for the interactive checks.
+	// for the interactive checks. Reloading instead of blurring puts focus
+	// back on a fresh document with nothing focused, so the Tab order
+	// check starts from the top of the page.
 	await page.setViewportSize({ width: 1280, height: HEIGHT });
-	await page.waitForTimeout(150);
-	await page.evaluate(() => {
-		window.scrollTo(0, 0);
-		if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
-	});
-	if (!(await checkHeaderTabOrder(page, label))) ok = false;
+	await settle(page, PREVIEW);
+	if (!(await checkHeaderTabOrder(browser, page, label))) ok = false;
 
 	// The end of the list.
 	await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
