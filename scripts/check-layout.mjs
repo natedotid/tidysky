@@ -97,13 +97,14 @@
 // it before typing, and never presses Enter unless the list is open (Enter
 // on a closed list would submit the form and start a real sign-in).
 //
-// The same pass also checks the "What's this?" link under the sign-in
-// button at each width: it is exposed as a link whose name starts with
-// "What's this?", it points at the plain-language sign-in explainer and
-// opens in a new tab with noopener, it sits inside the sign-in card below
-// the button at least 24 px tall, nothing overflows horizontally, and Tab
-// from the handle field reaches the button and then the link, each with a
-// visible focus outline. The link is never clicked.
+// The same pass also checks the sign-in explainer link at each width: it
+// is the last link in the reassurance note below the sign-in card, its
+// accessible name starts with "How signing in works", it points at the
+// plain-language sign-in explainer and opens in a new tab with noopener,
+// it sits below the card and above the sample-data button, nothing
+// overflows horizontally, and Tab from the handle field reaches the
+// button, the link and then the sample-data button, each with a visible
+// focus outline. The link is never clicked.
 //
 // It also checks the wide-screen header navigation and the tab bar's
 // switch at 768 px. In demo mode, light and dark, in both browsers, on all
@@ -1490,13 +1491,6 @@ async function checkTypeaheadList(page, input, label, at) {
 }
 
 /**
- * The sign-in handle typeahead, one fresh context per width (the error and
- * empty routes are added last, so they win for the rest of the page's life):
- * typing shows the five options, down + Enter picks the first, Escape
- * closes, an error shows nothing, and no actors shows nothing.
- */
-
-/**
  * One step through the focus order. WebKit's default Tab skips links and
  * buttons, so focus never reaches them there; the helper presses Alt+Tab
  * (Option+Tab) in WebKit, which steps through every focusable element,
@@ -1508,21 +1502,29 @@ async function pressTab(browser, page) {
 }
 
 /**
- * The "What's this?" link under the sign-in button: what it points at, how
- * it opens, where it sits inside the card, and that Tab from the field
- * reaches it with a visible outline. The link is never clicked: a check
- * only reads the page, and the offline guard would abort any request it
- * made anyway.
+ * The sign-in explainer link at the end of the reassurance note below the
+ * sign-in card: what it points at, how it opens, where it sits between the
+ * card and the sample-data button, and that the focus order from the handle
+ * field passes through it with a visible outline. The link is never clicked:
+ * a check only reads the page, and the offline guard would abort any request
+ * it made anyway.
  */
-async function checkWhatsThisLink(browser, page, label, at) {
+async function checkSigninExplainerLink(browser, page, label, at) {
 	let ok = true;
-	const link = page.getByRole('link', { name: /^What's this\?/ });
+	const link = page.getByRole('link', { name: /^How signing in works/ });
 	const count = await link.count();
 	ok =
 		report(
 			`${label}${at}: the sign-in explainer link is exposed as a link`,
 			count === 1,
-			`found ${count} links whose name starts with "What's this?"`
+			`found ${count} links whose name starts with "How signing in works"`
+		) && ok;
+	const oldCount = await page.getByRole('link', { name: /^What's this\?/ }).count();
+	ok =
+		report(
+			`${label}${at}: no leftover "What's this?" link`,
+			oldCount === 0,
+			`found ${oldCount} links whose name starts with "What's this?"`
 		) && ok;
 	if (count !== 1) return false;
 
@@ -1542,37 +1544,35 @@ async function checkWhatsThisLink(browser, page, label, at) {
 
 	const box = await page.evaluate(() => {
 		const card = document.querySelector('form.signin');
-		const button = card?.querySelector('button[type="submit"]');
-		const el = document.querySelector('.whats-this');
-		if (card === null || button === null || el === null) return null;
+		const note = document.querySelector('p.reassure');
+		const el = note?.querySelector('a');
+		const demo = document.querySelector('a.demo-try');
+		if (card === null || note === null || el === null || demo === null) return null;
 		const c = card.getBoundingClientRect();
-		const b = button.getBoundingClientRect();
 		const l = el.getBoundingClientRect();
+		const d = demo.getBoundingClientRect();
 		return {
-			inside:
-				l.top >= c.top - 1 &&
-				l.bottom <= c.bottom + 1 &&
-				l.left >= c.left - 1 &&
-				l.right <= c.right + 1,
-			below: l.top >= b.bottom - 1,
-			height: l.height,
+			inNote: note.contains(el),
+			belowCard: l.top >= c.bottom - 1,
+			aboveDemo: l.bottom <= d.top + 1,
 			overflow: document.documentElement.scrollWidth > window.innerWidth + 1
 		};
 	});
 	ok =
 		report(
-			`${label}${at}: the link sits inside the sign-in card, below the button, at least 24px tall`,
-			box !== null && box.inside && box.below && box.height >= 24,
+			`${label}${at}: the link sits in the note below the card and above the sample-data button`,
+			box !== null && box.inNote && box.belowCard && box.aboveDemo,
 			box === null
-				? 'the card, the button or the link is missing'
-				: `inside=${box.inside} below=${box.below} height=${Math.round(box.height)}px`
+				? 'the card, the note, the link or the sample-data button is missing'
+				: `inNote=${box.inNote} belowCard=${box.belowCard} aboveDemo=${box.aboveDemo}`
 		) && ok;
 	ok = report(`${label}${at}: no horizontal overflow`, box !== null && !box.overflow) && ok;
 
 	// Keyboard: from the handle field, pressTab steps the focus to the
-	// button, then the link, and the focused link carries the global focus
-	// outline. The typeahead's handler ignores Alt combos and, for a plain
-	// Tab, only closes an open list, so the field does not interfere.
+	// submit button, then the explainer link, then the sample-data button,
+	// and the focused link carries the global focus outline. The typeahead's
+	// handler ignores Alt combos and, for a plain Tab, only closes an open
+	// list, so the field does not interfere.
 	await page.locator('#handle').focus();
 	await pressTab(browser, page);
 	const onButton = await page.evaluate(
@@ -1583,19 +1583,32 @@ async function checkWhatsThisLink(browser, page, label, at) {
 	await pressTab(browser, page);
 	const onLink = await page.evaluate(() => {
 		const el = document.activeElement;
-		if (!(el instanceof HTMLElement) || !el.classList.contains('whats-this')) return false;
+		if (!(el instanceof HTMLAnchorElement)) return false;
+		const isExplainer = el.getAttribute('href') === 'https://whatistheatmosphere.com/#signing-in';
 		const cs = getComputedStyle(el);
-		return cs.outlineStyle !== 'none' && parseFloat(cs.outlineWidth) >= 2;
+		return isExplainer && cs.outlineStyle !== 'none' && parseFloat(cs.outlineWidth) >= 2;
 	});
+	await pressTab(browser, page);
+	const onDemo = await page.evaluate(
+		() =>
+			document.activeElement instanceof HTMLAnchorElement &&
+			document.activeElement.classList.contains('demo-try')
+	);
 	ok =
 		report(
-			`${label}${at}: Tab from the field reaches the button, then the link, with a visible outline`,
-			onButton && onLink,
-			`first Tab landed on the submit button=${onButton}, second on the link=${onLink}`
+			`${label}${at}: Tab from the field reaches the button, the link and the sample-data button, with a visible outline`,
+			onButton && onLink && onDemo,
+			`first press landed on the submit button=${onButton}, second on the link=${onLink}, third on the sample-data button=${onDemo}`
 		) && ok;
 	return ok;
 }
 
+/**
+ * The sign-in handle typeahead, one fresh context per width (the error and
+ * empty routes are added last, so they win for the rest of the page's life):
+ * typing shows the five options, down + Enter picks the first, Escape
+ * closes, an error shows nothing, and no actors shows nothing.
+ */
 async function checkTypeahead(browser, colorScheme, width) {
 	const label = `handle typeahead (${colorScheme})`;
 	const at = ` @ ${width}px`;
@@ -1622,9 +1635,9 @@ async function checkTypeahead(browser, colorScheme, width) {
 		// reaches the app's handlers.
 		await page.waitForSelector('#handle[role="combobox"]', { timeout: 10_000 });
 
-		// The explainer link under the button, checked before anything is
-		// typed, while the form is in its resting state.
-		ok = (await checkWhatsThisLink(browser, page, label, at)) && ok;
+		// The explainer link in the note below the card, checked before
+		// anything is typed, while the form is in its resting state.
+		ok = (await checkSigninExplainerLink(browser, page, label, at)) && ok;
 
 		// Typing 2 or more characters shows the five options.
 		await input.fill('na');

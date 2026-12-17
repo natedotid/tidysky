@@ -48,17 +48,6 @@
 		<HandleTypeahead bind:value={handle} {busy} />
 		<button type="submit" class="btn-primary" disabled={busy}>Sign in with Bluesky</button>
 
-		<a
-			class="whats-this"
-			href="https://whatistheatmosphere.com/#signing-in"
-			target="_blank"
-			rel="external noopener"
-		>
-			What's this?<span class="visually-hidden">
-				How signing in with Bluesky works (opens in a new tab)
-			</span>
-		</a>
-
 		{#if session.error}
 			<p class="error" role="alert">{session.error}</p>
 		{/if}
@@ -67,6 +56,9 @@
 	<p class="reassure">
 		You'll approve TidySky on your Bluesky server's sign-in page. TidySky never sees your password,
 		and what it reads about your account stays on this device.
+		<a href="https://whatistheatmosphere.com/#signing-in" target="_blank" rel="external noopener">
+			How signing in works<span class="visually-hidden"> (opens in a new tab)</span>
+		</a>
 	</p>
 
 	<a class="btn btn-secondary demo-try" href={resolve('/insights?demo=1')}>
@@ -204,20 +196,6 @@
 
 	.signin button {
 		width: 100%;
-	}
-
-	/* A quiet link to the plain-language sign-in explainer. Aligned to the
-	   end of the form so it reads as belonging to the button, tucked in
-	   with a negative margin so the form does not grow by a full gap. The
-	   link color, underline and focus outline come from base.css. */
-	.whats-this {
-		align-self: flex-end;
-		display: inline-flex;
-		align-items: center;
-		/* Meets the 24px minimum tap target from WCAG 2.2 AA. */
-		min-height: 24px;
-		margin-top: calc(-1 * var(--space-sm));
-		font-size: var(--text-sm);
 	}
 
 	.error {
