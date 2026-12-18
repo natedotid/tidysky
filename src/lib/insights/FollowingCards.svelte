@@ -9,7 +9,7 @@
 		interactionWindow,
 		interactionWindowLabels
 	} from '#lib/scan/interaction-window';
-	import { plural } from '#lib/format';
+	import { languageName, plural } from '#lib/format';
 	import { busiestHour } from '#lib/charts/busiest';
 	import { logBuckets } from '#lib/charts/scale';
 	import BarChart from '#lib/charts/BarChart.svelte';
@@ -281,20 +281,10 @@
 	);
 
 	// --- what they post
-	const langNames = new Intl.DisplayNames(undefined, { type: 'language' });
-	function langName(code: string): string {
-		let name: string;
-		try {
-			name = langNames.of(code) ?? code;
-		} catch {
-			return code;
-		}
-		return name.charAt(0).toUpperCase() + name.slice(1);
-	}
 	const langLine = $derived.by((): string | null => {
 		const top = what.langs.slice(0, 3);
 		if (top.length === 0) return null;
-		const names = top.map(([code]) => langName(code));
+		const names = top.map(([code]) => languageName(code));
 		if (names.length === 1) return `Mostly ${names[0]}.`;
 		if (names.length === 2) return `Mostly ${names[0]}, then ${names[1]}.`;
 		return `Mostly ${names[0]}, then ${names[1]} and ${names[2]}.`;

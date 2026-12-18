@@ -72,7 +72,7 @@
 
 		{#if preview.why.length > 0}
 			<section class="sec">
-				<h3>Why it's flagged</h3>
+				<h3>Worth knowing</h3>
 				<ul class="why">
 					{#each preview.why as w (w.text)}
 						<li>
@@ -110,7 +110,7 @@
 						<dd>{preview.activity.lastActive}</dd>
 					</div>
 					<div class="fact">
-						<dt>Estimated posts a day</dt>
+						<dt>Estimated posting rate</dt>
 						<dd>{preview.activity.perDay}</dd>
 					</div>
 					{#if preview.activity.mix !== null}

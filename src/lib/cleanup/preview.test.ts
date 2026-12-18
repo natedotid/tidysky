@@ -100,7 +100,7 @@ describe('buildPreview', () => {
 			// 0% quotes are left out. Parts stay separate so the sheet can wrap
 			// only between items.
 			mix: ['45% posts', '20% replies', '35% reposts'],
-			languages: 'en, es',
+			languages: 'English, Spanish',
 			sampleSize: 30
 		});
 		expect(p.interaction).toEqual({
@@ -205,11 +205,19 @@ describe('buildPreview', () => {
 		expect(p.why).toEqual([{ text: 'Blocks you', href: null }]);
 	});
 
-	it('flags every label value', () => {
+	it('says known label values in plain words', () => {
 		const p = buildPreview(acc({ labels: ['spam', 'impersonation'] }), { kind: 'full' });
 		expect(p.why).toEqual([
-			{ text: 'Has a label: spam', href: null },
-			{ text: 'Has a label: impersonation', href: null }
+			{ text: 'Labeled as spam', href: null },
+			{ text: 'Labeled as impersonation', href: null }
+		]);
+	});
+
+	it('names known values, drops duplicates, and keeps the raw line for anything else', () => {
+		const p = buildPreview(acc({ labels: ['!hide', 'made-up-value', '!hide'] }), { kind: 'full' });
+		expect(p.why).toEqual([
+			{ text: 'Hidden by a moderation service', href: null },
+			{ text: 'Has a label: made-up-value', href: null }
 		]);
 	});
 
@@ -220,7 +228,7 @@ describe('buildPreview', () => {
 		expect(p.why).toEqual([]);
 		expect(
 			buildPreview(acc({ labels: ['!no-unauthenticated', 'spam'] }), { kind: 'full' }).why
-		).toEqual([{ text: 'Has a label: spam', href: null }]);
+		).toEqual([{ text: 'Labeled as spam', href: null }]);
 	});
 
 	it('uses the singular for counts of one', () => {

@@ -38,3 +38,28 @@ export function compact(n: number): string {
 	const m = n / 1_000_000;
 	return `${m < 10 ? Math.round(m * 10) / 10 : Math.round(m)}M`;
 }
+
+const languageNames = new Map<string | undefined, Intl.DisplayNames>();
+
+/**
+ * A language code as a display name ("en" → "English"), first letter
+ * capitalized. A code Intl has no name for shows as the code itself.
+ * `displayLocale` picks the language the names are in; undefined uses the
+ * device's locale.
+ */
+export function languageName(code: string, displayLocale?: string): string {
+	let names = languageNames.get(displayLocale);
+	if (names === undefined) {
+		names = new Intl.DisplayNames(displayLocale, { type: 'language' });
+		languageNames.set(displayLocale, names);
+	}
+	let name: string;
+	try {
+		name = names.of(code) ?? code;
+	} catch {
+		// Not a subtag Intl can read: show the code as-is.
+		return code;
+	}
+	if (name === code) return code;
+	return name.charAt(0).toUpperCase() + name.slice(1);
+}

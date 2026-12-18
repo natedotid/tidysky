@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { compact, plural, rate, relativeDays } from './format';
+import { compact, languageName, plural, rate, relativeDays } from './format';
 
 const NOW = new Date('2026-11-02T12:00:00Z');
 const DAY = 86_400_000;
@@ -78,5 +78,18 @@ describe('plural', () => {
 
 	it('keeps the plural word for zero', () => {
 		expect(plural(0, 'day', 'days')).toBe('0 days');
+	});
+});
+
+describe('languageName', () => {
+	// The display locale is always 'en', so the names don't depend on the
+	// machine running the tests.
+	it('names codes in the display locale, first letter capitalized', () => {
+		expect(languageName('en', 'en')).toBe('English');
+		expect(languageName('pt-BR', 'en')).toBe('Brazilian Portuguese');
+	});
+
+	it('shows the code itself when Intl has no name for it', () => {
+		expect(languageName('qq', 'en')).toBe('qq');
 	});
 });

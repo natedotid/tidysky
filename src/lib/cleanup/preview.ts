@@ -5,13 +5,13 @@
  * the inputs; the component only renders what this returns.
  */
 
-import { compact, plural, rate, relativeDays } from '#lib/format';
-import { warningLabels } from '#lib/filters/filters';
+import { compact, languageName, plural, rate, relativeDays } from '#lib/format';
+import { LABEL_PHRASES, warningLabels } from '#lib/filters/filters';
 import { listHref } from '#lib/insights/following';
 import { interactionWindowLabels, type InteractionWindow } from '#lib/scan/interaction-window';
 import type { FollowAccount, InteractionKind } from '#lib/scan/types';
 
-/** One line of "Why it's flagged"; href is set on the list lines. */
+/** One line of "Worth knowing"; href is set on the list lines. */
 export interface PreviewWhyLine {
 	text: string;
 	href: string | null;
@@ -37,7 +37,7 @@ export type PreviewActivity =
 			 * the line only between items, never mid-item.
 			 */
 			mix: string[] | null;
-			/** "en, es", or null when no language was detected. */
+			/** "English, Spanish", or null when no language was detected. */
 			languages: string | null;
 			/** The sample size, for the "estimated from N" footnote. */
 			sampleSize: number;
@@ -115,8 +115,14 @@ export function buildPreview(a: FollowAccount, win: InteractionWindow): Preview 
 				href: listHref(v.blockingByList.uri)
 			});
 	}
-	for (const label of warningLabels(a.labels))
-		why.push({ text: `Has a label: ${label}`, href: null });
+	// One line per label value, in stored order, duplicates removed: known
+	// values get their plain phrase, anything else keeps the raw value.
+	const seenLabels = new Set<string>();
+	for (const label of warningLabels(a.labels)) {
+		if (seenLabels.has(label)) continue;
+		seenLabels.add(label);
+		why.push({ text: LABEL_PHRASES[label] ?? `Has a label: ${label}`, href: null });
+	}
 
 	const facts: PreviewFact[] = [
 		{ label: 'Followers', value: a.followersCount === null ? '—' : compact(a.followersCount) },
@@ -164,7 +170,10 @@ export function buildPreview(a: FollowAccount, win: InteractionWindow): Preview 
 			lastActive: act.lastActiveAt === null ? '—' : relativeDays(act.lastActiveAt),
 			perDay: rate(act.itemsPerDay),
 			mix: mixParts.length > 0 ? mixParts : null,
-			languages: act.topLangs.length > 0 ? act.topLangs.map(([code]) => code).join(', ') : null,
+			languages:
+				act.topLangs.length > 0
+					? act.topLangs.map(([code]) => languageName(code)).join(', ')
+					: null,
 			sampleSize: act.sampleSize
 		};
 	}

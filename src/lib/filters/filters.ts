@@ -65,6 +65,24 @@ export function warningLabels(labels: string[]): string[] {
 	return labels.filter((l) => l !== '!no-unauthenticated');
 }
 
+/**
+ * Plain-words phrases for the label values TidySky knows. The preview shows
+ * these instead of the raw value; a value not listed keeps the raw line.
+ */
+export const LABEL_PHRASES: Record<string, string> = {
+	spam: 'Labeled as spam',
+	impersonation: 'Labeled as impersonation',
+	scam: 'Labeled as a scam',
+	inauthentic: 'Labeled as inauthentic',
+	'engagement-farming': 'Labeled as engagement farming',
+	porn: 'Labeled as adult content',
+	sexual: 'Labeled as sexually suggestive',
+	nudity: 'Labeled for nudity',
+	'graphic-media': 'Labeled as graphic media',
+	'!hide': 'Hidden by a moderation service',
+	'!warn': 'Has a moderation warning'
+};
+
 /** true / false, or null when the data needed isn't known (e.g. no activity yet). */
 export function evalClause(a: FollowAccount, c: Clause, now: Date): boolean | null {
 	switch (c.kind) {
