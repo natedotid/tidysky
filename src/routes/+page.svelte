@@ -3,7 +3,14 @@
 
 	import { session } from '#lib/atproto/session.svelte';
 	import HandleTypeahead from '#lib/ui/HandleTypeahead.svelte';
+	import LinkPreview from '#lib/ui/LinkPreview.svelte';
 	import LogoMark from '#lib/ui/LogoMark.svelte';
+
+	// The page's title and description, shared by the <head> tags and the link
+	// preview component below, so the two can't drift apart.
+	const TITLE = 'TidySky: Tidy up who you follow on Bluesky';
+	const DESCRIPTION =
+		'Free, private tools to understand and tidy the accounts you follow on Bluesky. Insights, bulk clean-up with undo, and lists you can pin as feeds.';
 
 	let handle = $state('');
 	let busy = $state(false);
@@ -19,21 +26,10 @@
 </script>
 
 <svelte:head>
-	<title>TidySky: Tidy up who you follow on Bluesky</title>
-	<meta
-		name="description"
-		content="Free, private tools to understand and tidy the accounts you follow on Bluesky. Insights, bulk clean-up with undo, and lists you can pin as feeds."
-	/>
+	<title>{TITLE}</title>
+	<meta name="description" content={DESCRIPTION} />
 	<link rel="canonical" href="https://tidysky.io/" />
-	<meta property="og:title" content="TidySky: Tidy up who you follow on Bluesky" />
-	<meta
-		property="og:description"
-		content="Free, private tools to understand and tidy the accounts you follow on Bluesky. Insights, bulk clean-up with undo, and lists you can pin as feeds."
-	/>
-	<meta property="og:url" content="https://tidysky.io/" />
-	<meta property="og:image" content="https://tidysky.io/icons/og.png?v=2" />
-	<meta property="og:type" content="website" />
-	<meta name="twitter:card" content="summary_large_image" />
+	<LinkPreview title={TITLE} description={DESCRIPTION} path="/" />
 </svelte:head>
 
 <div class="page landing">

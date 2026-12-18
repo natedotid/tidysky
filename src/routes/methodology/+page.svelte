@@ -3,15 +3,20 @@
 
 	import { CONFIG } from '#lib/config';
 
+	import LinkPreview from '#lib/ui/LinkPreview.svelte';
 	import LogoMark from '#lib/ui/LogoMark.svelte';
+
+	// The page's title and description, shared by the <head> tags and the link
+	// preview component below, so the two can't drift apart.
+	const TITLE = 'How it works · TidySky';
+	const DESCRIPTION =
+		"Where TidySky's data comes from, what active, quiet and gone mean, and how the estimates are made.";
 </script>
 
 <svelte:head>
-	<title>How it works · TidySky</title>
-	<meta
-		name="description"
-		content="Where TidySky's data comes from, what active, quiet and gone mean, and how the estimates are made."
-	/>
+	<title>{TITLE}</title>
+	<meta name="description" content={DESCRIPTION} />
+	<LinkPreview title={TITLE} description={DESCRIPTION} path="/methodology" />
 </svelte:head>
 
 <div class="page">

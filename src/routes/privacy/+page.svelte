@@ -3,7 +3,14 @@
 
 	import { HANDLE_RESOLVER, SCOPES } from '#lib/atproto/scopes';
 
+	import LinkPreview from '#lib/ui/LinkPreview.svelte';
 	import LogoMark from '#lib/ui/LogoMark.svelte';
+
+	// The page's title and description, shared by the <head> tags and the link
+	// preview component below, so the two can't drift apart.
+	const TITLE = 'Privacy · TidySky';
+	const DESCRIPTION =
+		'TidySky has no server, and your data stays in your browser. See what it asks Bluesky for and how to delete everything.';
 
 	/** Each requested scope, in plain words. The raw strings come from
 	 * scopes.ts so this page can't drift from what the app actually asks for. */
@@ -50,11 +57,9 @@
 </script>
 
 <svelte:head>
-	<title>Privacy · TidySky</title>
-	<meta
-		name="description"
-		content="TidySky has no server, and your data stays in your browser. See what it asks Bluesky for and how to delete everything."
-	/>
+	<title>{TITLE}</title>
+	<meta name="description" content={DESCRIPTION} />
+	<LinkPreview title={TITLE} description={DESCRIPTION} path="/privacy" />
 </svelte:head>
 
 <div class="page">

@@ -121,6 +121,13 @@
 // 1280 px, the public pages (landing, Methodology, Privacy, not-found)
 // show neither.
 //
+// It also checks the link preview tags on the three public pages (landing,
+// Methodology, Privacy), signed out, in both browsers: each page's <head>
+// carries exactly one og:title, og:description, og:url, og:image, og:type
+// and twitter:card tag, og:url is the page's own canonical URL (no trailing
+// slash), og:image is the absolute og.png URL, and og:title matches the
+// page's <title>.
+//
 // Every context is also armed offline: all requests are routed, and any
 // request to a host other than the local preview server is aborted and
 // fails the run, so the check cannot drift onto the real network if the app
@@ -189,6 +196,13 @@ const INSIGHTS = { url: '/insights?demo=1', demo: true, done: /Last scanned/ };
 const SHORT_FEED = { url: '/insights?demo=1&demoFeed=30', demo: true, done: /Last scanned/ };
 // The only pages with follow rows: the WebKit run walks just these.
 const CLEANUP_PAGES = PAGES.filter((e) => e.url.startsWith('/cleanup'));
+// The three public pages with link preview tags, and the canonical URL each
+// one's og:url must carry (the site serves them without a trailing slash).
+const LINK_PREVIEW_PAGES = [
+	{ url: '/', canonical: 'https://tidysky.io/' },
+	{ url: '/methodology', canonical: 'https://tidysky.io/methodology' },
+	{ url: '/privacy', canonical: 'https://tidysky.io/privacy' }
+];
 
 // CSP violations arrive as console messages, not page errors.
 const cspViolations = [];
@@ -2008,6 +2022,73 @@ async function checkHeaderNavPublic(browser) {
 	return ok;
 }
 
+/**
+ * The link preview tags on the three public pages, signed out: each page's
+ * <head> carries exactly one of each tag, og:url is the page's own canonical
+ * URL, og:image is the absolute og.png URL, and og:title matches the <title>.
+ * Run in both browsers: the tags are in the prerendered HTML, and the count
+ * after hydration also catches the client duplicating or dropping them.
+ */
+async function checkLinkPreviewTags(browser) {
+	const context = await browser.newContext({ viewport: { width: 1280, height: HEIGHT } });
+	const page = await context.newPage();
+	watchConsole(page);
+	guardOffline(page);
+	let ok = true;
+	for (const entry of LINK_PREVIEW_PAGES) {
+		await page.goto(`${BASE}${entry.url}`, { waitUntil: 'load' });
+		await page.waitForTimeout(800);
+		const m = await page.evaluate(() => {
+			const count = (selector) => document.head.querySelectorAll(selector).length;
+			const content = (selector) =>
+				document.head.querySelector(selector)?.getAttribute('content') ?? '';
+			return {
+				ogTitle: count('meta[property="og:title"]'),
+				ogDescription: count('meta[property="og:description"]'),
+				ogUrl: count('meta[property="og:url"]'),
+				ogImage: count('meta[property="og:image"]'),
+				ogType: count('meta[property="og:type"]'),
+				twitterCard: count('meta[name="twitter:card"]'),
+				ogTitleContent: content('meta[property="og:title"]'),
+				ogUrlContent: content('meta[property="og:url"]'),
+				ogImageContent: content('meta[property="og:image"]'),
+				title: document.title
+			};
+		});
+		ok =
+			report(
+				`link preview: ${entry.url} has exactly one of each preview tag`,
+				m.ogTitle === 1 &&
+					m.ogDescription === 1 &&
+					m.ogUrl === 1 &&
+					m.ogImage === 1 &&
+					m.ogType === 1 &&
+					m.twitterCard === 1,
+				JSON.stringify(m)
+			) && ok;
+		ok =
+			report(
+				`link preview: ${entry.url} og:url is its own canonical URL`,
+				m.ogUrlContent === entry.canonical,
+				`og:url="${m.ogUrlContent}" expected "${entry.canonical}"`
+			) && ok;
+		ok =
+			report(
+				`link preview: ${entry.url} og:image is the absolute og.png URL`,
+				m.ogImageContent === 'https://tidysky.io/icons/og.png?v=2',
+				`og:image="${m.ogImageContent}"`
+			) && ok;
+		ok =
+			report(
+				`link preview: ${entry.url} og:title matches the <title>`,
+				m.title !== '' && m.ogTitleContent === m.title,
+				`og:title="${m.ogTitleContent}" <title>="${m.title}"`
+			) && ok;
+	}
+	await context.close();
+	return ok;
+}
+
 /** The header navigation suite: light and dark, then the public pages. */
 async function runHeaderNav(browser) {
 	let ok = true;
@@ -2217,6 +2298,9 @@ async function main() {
 				// 768 px: light and dark, in both browsers, plus the public
 				// pages signed out.
 				if (!(await runHeaderNav(browser))) ok = false;
+				// The link preview tags on the three public pages, signed
+				// out, in both browsers.
+				if (!(await checkLinkPreviewTags(browser))) ok = false;
 			} finally {
 				await browser.close();
 			}
