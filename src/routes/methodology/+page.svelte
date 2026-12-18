@@ -16,8 +16,9 @@
 <svelte:head>
 	<title>{TITLE}</title>
 	<meta name="description" content={DESCRIPTION} />
-	<LinkPreview title={TITLE} description={DESCRIPTION} path="/methodology" />
 </svelte:head>
+
+<LinkPreview title={TITLE} description={DESCRIPTION} path="/methodology" />
 
 <div class="page">
 	<header class="app-header">

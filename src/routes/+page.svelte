@@ -29,8 +29,9 @@
 	<title>{TITLE}</title>
 	<meta name="description" content={DESCRIPTION} />
 	<link rel="canonical" href="https://tidysky.io/" />
-	<LinkPreview title={TITLE} description={DESCRIPTION} path="/" />
 </svelte:head>
+
+<LinkPreview title={TITLE} description={DESCRIPTION} path="/" />
 
 <div class="page landing">
 	<div class="brand">

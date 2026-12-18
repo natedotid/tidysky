@@ -125,13 +125,19 @@
 // Methodology, Privacy), signed out, in both browsers: each page's <head>
 // carries exactly one og:title, og:description, og:url, og:image, og:type
 // and twitter:card tag, og:url is the page's own canonical URL (no trailing
-// slash), og:image is the absolute og.png URL, and og:title matches the
-// page's <title>.
+// slash), og:image is the absolute og.png URL, og:title matches the page's
+// <title>, and the page keeps at least one stylesheet link in its <head>
+// after hydration -- a mismatched hydration can make Svelte drop them.
 //
 // Every context is also armed offline: all requests are routed, and any
 // request to a host other than the local preview server is aborted and
 // fails the run, so the check cannot drift onto the real network if the app
 // grows a call (data: and blob: URLs are local and allowed).
+//
+// Every context also fails the run on any console message containing
+// hydration_mismatch, the way CSP violations do: on a prerendered page the
+// warning means the built HTML and the hydrated DOM disagree, and Svelte's
+// repair can drop nodes -- including stylesheets -- with it.
 //
 // The sheet, row and keyboard checks run in both Chromium and WebKit (the
 // WebKit run is the one that models Safari); WebKit also gets the
@@ -204,11 +210,17 @@ const LINK_PREVIEW_PAGES = [
 	{ url: '/privacy', canonical: 'https://tidysky.io/privacy' }
 ];
 
-// CSP violations arrive as console messages, not page errors.
+// CSP violations and hydration mismatches arrive as console messages, not
+// page errors. A hydration mismatch on a prerendered page means the built
+// HTML and the hydrated DOM disagree, and Svelte's repair can drop head
+// nodes (stylesheets) with it, so any occurrence fails the run.
 const cspViolations = [];
+const hydrationMismatches = [];
 function watchConsole(page) {
 	page.on('console', (msg) => {
-		if (/content security policy/i.test(msg.text())) cspViolations.push(msg.text());
+		const text = msg.text();
+		if (/content security policy/i.test(text)) cspViolations.push(text);
+		if (text.includes('hydration_mismatch')) hydrationMismatches.push(text);
 	});
 }
 
@@ -2026,6 +2038,8 @@ async function checkHeaderNavPublic(browser) {
  * The link preview tags on the three public pages, signed out: each page's
  * <head> carries exactly one of each tag, og:url is the page's own canonical
  * URL, og:image is the absolute og.png URL, and og:title matches the <title>.
+ * It also checks the page kept its stylesheets: when hydration mismatches,
+ * Svelte's repair can drop <link rel="stylesheet"> nodes from the head.
  * Run in both browsers: the tags are in the prerendered HTML, and the count
  * after hydration also catches the client duplicating or dropping them.
  */
@@ -2052,6 +2066,7 @@ async function checkLinkPreviewTags(browser) {
 				ogTitleContent: content('meta[property="og:title"]'),
 				ogUrlContent: content('meta[property="og:url"]'),
 				ogImageContent: content('meta[property="og:image"]'),
+				stylesheets: count('link[rel="stylesheet"]'),
 				title: document.title
 			};
 		});
@@ -2083,6 +2098,12 @@ async function checkLinkPreviewTags(browser) {
 				`link preview: ${entry.url} og:title matches the <title>`,
 				m.title !== '' && m.ogTitleContent === m.title,
 				`og:title="${m.ogTitleContent}" <title>="${m.title}"`
+			) && ok;
+		ok =
+			report(
+				`link preview: ${entry.url} keeps its stylesheets after hydration`,
+				m.stylesheets > 0,
+				`${m.stylesheets} link[rel="stylesheet"] left in <head>`
 			) && ok;
 	}
 	await context.close();
@@ -2311,6 +2332,11 @@ async function main() {
 	if (cspViolations.length > 0) {
 		log('FAIL CSP violations:');
 		for (const line of cspViolations) log(`   ${line}`);
+		ok = false;
+	}
+	if (hydrationMismatches.length > 0) {
+		log('FAIL hydration mismatches:');
+		for (const line of hydrationMismatches) log(`   ${line}`);
 		ok = false;
 	}
 	if (offlineViolations.length > 0) {

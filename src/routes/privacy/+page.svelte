@@ -59,8 +59,9 @@
 <svelte:head>
 	<title>{TITLE}</title>
 	<meta name="description" content={DESCRIPTION} />
-	<LinkPreview title={TITLE} description={DESCRIPTION} path="/privacy" />
 </svelte:head>
+
+<LinkPreview title={TITLE} description={DESCRIPTION} path="/privacy" />
 
 <div class="page">
 	<header class="app-header">
