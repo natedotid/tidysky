@@ -1,0 +1,26 @@
+when:
+  - event: ['push', 'pull_request']
+    branch: ['main']
+  - event: ['manual']
+
+engine: microvm
+image: nixos
+
+dependencies:
+  - 'unstable#nodejs_26'
+
+environment:
+  npm_config_cache: '.npm'
+
+cache:
+  - key: npm
+    hash: [package-lock.json]
+    paths: [.npm]
+
+steps:
+  - name: 'Install dependencies'
+    command: npm ci
+  - name: 'Check, lint and test'
+    command: npm run check && npm run check:sw && npm run lint && npm run test:unit -- --run
+  - name: 'Build'
+    command: npm run build
