@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.7
+
+TidySky's code now lives on Tangled, at tangled.org/nate.id/tidysky. Issues and pull requests are there now, and the GitHub repository is an archived, read-only copy.
+
+- The Settings issue link and the Privacy page's source link now point at Tangled.
+
 ## 1.2.6
 
 - The profile preview's "Why it's flagged" section is now "Worth knowing". Labels people put on themselves, like Bluesky's logged-out visibility setting, no longer show up there or in the follower breakdown on Insights.
