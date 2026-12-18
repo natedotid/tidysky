@@ -282,3 +282,45 @@ describe('deleteDatabase', () => {
 		expect(await freshStore.getAllAccounts()).toEqual([]);
 	});
 });
+
+describe('did:web accounts', () => {
+	// A did:web authority carries dots, a %3A-encoded port and path colons.
+	// All of them are legal in an IndexedDB database name, and the store
+	// names each database tidysky:<did> whatever the method.
+	const WEB_DIDS = [
+		'did:web:example.com',
+		'did:web:localhost%3A2583',
+		'did:web:example.com:u:alice'
+	] as const;
+
+	it('keeps each did:web account in its own database', async () => {
+		for (const did of WEB_DIDS) {
+			const store = await openStore(did);
+			await store.putAccounts([account(did, { handle: `${did}.test` })]);
+		}
+		const names = (await indexedDB.databases()).map((d) => d.name);
+		for (const did of WEB_DIDS) {
+			expect(names, did).toContain(`tidysky:${did}`);
+		}
+		// Each database holds only its own account.
+		for (const did of WEB_DIDS) {
+			const all = await (await openStore(did)).getAllAccounts();
+			expect(
+				all.map((a) => a.did),
+				did
+			).toEqual([did]);
+		}
+	});
+
+	it('deletes a did:web database', async () => {
+		const did = 'did:web:localhost%3A2583';
+		const store = await openStore(did);
+		await store.putAccounts([account(did, { handle: 'localhost.test' })]);
+
+		const res = await withTimeout(deleteDatabase(did), 2000, 'deleteDatabase hung');
+		expect(res.blocked).toBe(false);
+
+		const again = await openStore(did);
+		expect(await again.getAllAccounts()).toEqual([]);
+	});
+});

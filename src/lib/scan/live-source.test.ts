@@ -129,3 +129,119 @@ describe('LiveSource.getProfiles', () => {
 		expect(byDid.get('did:plc:plain')?.viewer).toBeNull();
 	});
 });
+
+describe('LiveSource.listFollowRecords', () => {
+	it('reads did:web subjects and takes the rkey from the record URI', async () => {
+		const agent = {
+			com: {
+				atproto: {
+					repo: {
+						listRecords: async () => ({
+							data: {
+								records: [
+									{
+										uri: 'at://did:plc:me/app.bsky.graph.follow/r1',
+										value: {
+											subject: 'did:web:example.com',
+											createdAt: '2026-01-01T00:00:00.000Z'
+										}
+									},
+									{
+										uri: 'at://did:plc:me/app.bsky.graph.follow/r2',
+										value: {
+											subject: 'did:web:localhost%3A2583',
+											createdAt: '2026-01-02T00:00:00.000Z'
+										}
+									},
+									{
+										uri: 'at://did:plc:me/app.bsky.graph.follow/r3',
+										value: {
+											subject: 'did:web:example.com:u:alice',
+											createdAt: '2026-01-03T00:00:00.000Z'
+										}
+									},
+									{
+										// A handle, not a DID: skipped.
+										uri: 'at://did:plc:me/app.bsky.graph.follow/r4',
+										value: {
+											subject: 'someone.bsky.social',
+											createdAt: '2026-01-04T00:00:00.000Z'
+										}
+									}
+								],
+								cursor: undefined
+							}
+						})
+					}
+				}
+			}
+		} as unknown as Agent;
+
+		const source = new LiveSource(ME, agent);
+		const { records } = await source.listFollowRecords(undefined);
+		// The DID is the record's subject as-is, the rkey the last segment
+		// of its URI; the handle row is dropped.
+		expect(records).toEqual([
+			{ did: 'did:web:example.com', rkey: 'r1', createdAt: '2026-01-01T00:00:00.000Z' },
+			{ did: 'did:web:localhost%3A2583', rkey: 'r2', createdAt: '2026-01-02T00:00:00.000Z' },
+			{ did: 'did:web:example.com:u:alice', rkey: 'r3', createdAt: '2026-01-03T00:00:00.000Z' }
+		]);
+	});
+});
+
+describe('LiveSource.listListItems', () => {
+	it('reads did:web subjects and list URIs, and takes the rkey from the record URI', async () => {
+		const agent = {
+			com: {
+				atproto: {
+					repo: {
+						listRecords: async () => ({
+							data: {
+								records: [
+									{
+										uri: 'at://did:plc:me/app.bsky.graph.listitem/li1',
+										value: {
+											subject: 'did:web:example.com',
+											list: 'at://did:web:example.com:u:alice/app.bsky.graph.list/rk1'
+										}
+									},
+									{
+										uri: 'at://did:plc:me/app.bsky.graph.listitem/li2',
+										value: {
+											subject: 'did:web:localhost%3A2583',
+											list: 'at://did:web:example.com/app.bsky.graph.list/rk2'
+										}
+									},
+									{
+										// A handle, not a DID: skipped.
+										uri: 'at://did:plc:me/app.bsky.graph.listitem/li3',
+										value: {
+											subject: 'someone.bsky.social',
+											list: 'at://did:web:example.com/app.bsky.graph.list/rk3'
+										}
+									}
+								],
+								cursor: undefined
+							}
+						})
+					}
+				}
+			}
+		} as unknown as Agent;
+
+		const source = new LiveSource(ME, agent);
+		const { records } = await source.listListItems(undefined);
+		expect(records).toEqual([
+			{
+				rkey: 'li1',
+				subject: 'did:web:example.com',
+				list: 'at://did:web:example.com:u:alice/app.bsky.graph.list/rk1'
+			},
+			{
+				rkey: 'li2',
+				subject: 'did:web:localhost%3A2583',
+				list: 'at://did:web:example.com/app.bsky.graph.list/rk2'
+			}
+		]);
+	});
+});

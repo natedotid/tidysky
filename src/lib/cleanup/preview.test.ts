@@ -147,6 +147,22 @@ describe('buildPreview', () => {
 		expect(p.profileHref).toBe('https://bsky.app/profile/did:plc:test');
 	});
 
+	it('falls back to the did:web DID for the title and profile link', () => {
+		// The DID keeps its dots, %3A and colons in both the title and the
+		// bsky.app profile link.
+		for (const did of [
+			'did:web:example.com',
+			'did:web:localhost%3A2583',
+			'did:web:example.com:u:alice'
+		]) {
+			const p = buildPreview(acc({ did, handle: '', displayName: null, status: 'gone' }), {
+				kind: 'full'
+			});
+			expect(p.title, did).toBe(did);
+			expect(p.profileHref, did).toBe(`https://bsky.app/profile/${did}`);
+		}
+	});
+
 	it('flags a deactivated account as "Deactivated" and a takedown as "Suspended"', () => {
 		expect(buildPreview(acc({ status: 'deactivated' }), { kind: 'full' }).why[0]?.text).toBe(
 			'Deactivated'

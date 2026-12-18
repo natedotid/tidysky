@@ -202,6 +202,20 @@ describe('toCsv', () => {
 		expect(row[2]).toBe(`"'=HYPERLINK(""x"")"`);
 	});
 
+	it('writes did:web DIDs as plain cells', () => {
+		// Dots, %3A and colons need no quoting, and a DID never starts with
+		// =, +, - or @, so no formula prefix either: the first cell is the
+		// DID exactly as stored.
+		for (const did of [
+			'did:web:example.com',
+			'did:web:localhost%3A2583',
+			'did:web:example.com:u:alice'
+		]) {
+			const row = toCsv([account({ did })], EMPTY_SPEC, NOW).split('\n')[1];
+			expect(row.startsWith(`${did},`), did).toBe(true);
+		}
+	});
+
 	it('lists the reasons the account matched', () => {
 		const spec: FilterSpec = { clauses: [{ kind: 'neverPosted' }] };
 		// "Never posted" now needs an empty activity sample, not just zero posts.

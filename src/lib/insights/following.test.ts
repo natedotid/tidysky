@@ -662,6 +662,20 @@ describe('listHref', () => {
 		expect(listHref('at://did:plc:owner/app.bsky.feed.post/rk1')).toBeNull();
 		expect(listHref('did:plc:owner')).toBeNull();
 	});
+
+	it('builds the page for a list owned by a did:web account', () => {
+		// The owner DID and the rkey are the first and last segments of the
+		// URI; a did:web authority's dots, %3A and colons stay inside it.
+		expect(listHref('at://did:web:example.com/app.bsky.graph.list/rk1')).toBe(
+			'https://bsky.app/profile/did:web:example.com/lists/rk1'
+		);
+		expect(listHref('at://did:web:localhost%3A2583/app.bsky.graph.list/rk2')).toBe(
+			'https://bsky.app/profile/did:web:localhost%3A2583/lists/rk2'
+		);
+		expect(listHref('at://did:web:example.com:u:alice/app.bsky.graph.list/rk3')).toBe(
+			'https://bsky.app/profile/did:web:example.com:u:alice/lists/rk3'
+		);
+	});
 });
 
 describe('followedInLastDays', () => {

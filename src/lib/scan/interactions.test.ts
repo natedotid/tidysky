@@ -186,6 +186,21 @@ describe('didFromAtUri', () => {
 		expect(didFromAtUri('at://someone.bsky.social/app.bsky.feed.post/r1')).toBeNull();
 		expect(didFromAtUri('https://bsky.app/x')).toBeNull();
 	});
+
+	it('takes the authority of any DID method, did:web included', () => {
+		// A did:web authority carries dots, a %3A-encoded port and path
+		// colons; none of them contain a slash, so the first segment is
+		// still the whole authority.
+		expect(didFromAtUri('at://did:web:example.com/app.bsky.feed.post/r1')).toBe(
+			'did:web:example.com'
+		);
+		expect(didFromAtUri('at://did:web:localhost%3A2583/app.bsky.feed.post/r1')).toBe(
+			'did:web:localhost%3A2583'
+		);
+		expect(didFromAtUri('at://did:web:example.com:u:alice/app.bsky.graph.follow/r1')).toBe(
+			'did:web:example.com:u:alice'
+		);
+	});
 });
 
 describe('tidToMs', () => {
@@ -258,6 +273,30 @@ describe('extractTargets', () => {
 		expect(targets.map((t) => `${t.did}:${t.kind}`).sort()).toEqual(
 			['did:plc:m1:mention', 'did:plc:m2:mention', 'did:plc:q:quote', 'did:plc:r:reply'].sort()
 		);
+	});
+
+	it('reads did:web targets the same way as did:plc ones', () => {
+		expect(extractTargets('app.bsky.feed.like', like('did:web:example.com', iso(1)), MY)).toEqual([
+			{ did: 'did:web:example.com', kind: 'like', at: iso(1) }
+		]);
+		expect(
+			extractTargets('app.bsky.feed.repost', repost('did:web:localhost%3A2583', iso(1)), MY)
+		).toEqual([{ did: 'did:web:localhost%3A2583', kind: 'repost', at: iso(1) }]);
+		expect(
+			extractTargets('app.bsky.feed.post', replyPost('did:web:example.com:u:alice', iso(1)), MY)
+		).toEqual([{ did: 'did:web:example.com:u:alice', kind: 'reply', at: iso(1) }]);
+		expect(
+			extractTargets('app.bsky.feed.post', quotePost('did:web:example.com', iso(2)), MY)
+		).toEqual([{ did: 'did:web:example.com', kind: 'quote', at: iso(2) }]);
+		const mentions = extractTargets(
+			'app.bsky.feed.post',
+			mentionPost(['did:web:localhost%3A2583', 'did:web:example.com:u:alice'], iso(3)),
+			MY
+		);
+		expect(mentions.map((t) => t.did).sort()).toEqual([
+			'did:web:example.com:u:alice',
+			'did:web:localhost%3A2583'
+		]);
 	});
 
 	it('a plain post yields nothing', () => {

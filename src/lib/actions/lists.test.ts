@@ -143,6 +143,24 @@ describe('createList', () => {
 		);
 		expect(writer.createCalls).toHaveLength(0);
 	});
+
+	it('takes the rkey from the created URI, whatever the DID method', async () => {
+		// The repo may belong to a did:web account: its dots, %3A and path
+		// colons sit inside the authority, so the last segment is still the
+		// rkey.
+		const writer: Writer = {
+			async applyWrites(): Promise<void> {},
+			async deleteRecord(): Promise<void> {},
+			async createRecord(collection: string): Promise<{ uri: string }> {
+				return { uri: `at://did:web:example.com:u:alice/${collection}/3zy` };
+			},
+			async muteActor(): Promise<void> {},
+			async unmuteActor(): Promise<void> {}
+		};
+		const res = await createList(writer, 'did:web:example.com:u:alice', 'Quiet voices', '');
+		expect(res.uri).toBe('at://did:web:example.com:u:alice/app.bsky.graph.list/3zy');
+		expect(res.rkey).toBe('3zy');
+	});
 });
 
 describe('diffMembers', () => {
@@ -199,6 +217,15 @@ describe('listUrl', () => {
 	it('points at the profile lists page', () => {
 		expect(listUrl('did:plc:abc', 'rkey123')).toBe(
 			'https://bsky.app/profile/did:plc:abc/lists/rkey123'
+		);
+	});
+
+	it('works for a did:web owner', () => {
+		expect(listUrl('did:web:example.com', 'rkey123')).toBe(
+			'https://bsky.app/profile/did:web:example.com/lists/rkey123'
+		);
+		expect(listUrl('did:web:example.com:u:alice', '3zy')).toBe(
+			'https://bsky.app/profile/did:web:example.com:u:alice/lists/3zy'
 		);
 	});
 });

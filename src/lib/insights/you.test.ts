@@ -358,6 +358,22 @@ describe('engagement', () => {
 		expect(e.top3[1].alt).toBeNull();
 		expect(e.top3[1].embed).toBe('text');
 	});
+
+	it('builds the post URL for a did:web author', () => {
+		// The authority keeps its dots, %3A and colons inside the profile
+		// path; the rkey is the last segment of the URI.
+		for (const did of [
+			'did:web:example.com',
+			'did:web:localhost%3A2583',
+			'did:web:example.com:u:alice'
+		]) {
+			const e = engagement(
+				[item({ uri: `at://${did}/app.bsky.feed.post/a`, author: did, likeCount: 1 })],
+				did
+			);
+			expect(e.top3[0].url, did).toBe(`https://bsky.app/profile/${did}/post/a`);
+		}
+	});
 });
 
 describe('shorten', () => {
