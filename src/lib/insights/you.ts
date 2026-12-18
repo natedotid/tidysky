@@ -7,6 +7,7 @@ import type { EmbedKind } from '#lib/scan/classify';
 import type { OwnFeedItem, ProfileLite } from '#lib/scan/source';
 import type { FollowAccount } from '#lib/scan/types';
 import { CONFIG } from '#lib/config';
+import { warningLabels } from '#lib/filters/filters';
 
 const DAY = 86_400_000;
 
@@ -263,7 +264,8 @@ export interface YouFollowerMix {
 /**
  * The follower sample in four exclusive buckets, counted in this priority:
  * no posts yet, then follow-farm look (over 5,000 follows and more than 10×
- * the followers), then a moderation label; everything else is "everyone
+ * the followers), then a warning label (the logged-out visibility privacy
+ * setting, !no-unauthenticated, doesn't count); everything else is "everyone
  * else" = total − these three. A null posts count is unknown, not zero.
  */
 export function followerMix(profiles: ProfileLite[]): YouFollowerMix {
@@ -281,7 +283,7 @@ export function followerMix(profiles: ProfileLite[]): YouFollowerMix {
 			farmLook += 1;
 			continue;
 		}
-		if (p.labels.length > 0) labeled += 1;
+		if (warningLabels(p.labels).length > 0) labeled += 1;
 	}
 	return { total: profiles.length, noPosts, farmLook, labeled };
 }

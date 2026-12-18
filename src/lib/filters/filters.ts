@@ -46,6 +46,25 @@ export interface FilterSpec {
 
 export const SPAM_LABELS = ['spam', 'impersonation', 'scam', 'inauthentic', 'engagement-farming'];
 
+/**
+ * A label's `src` is the DID of whoever applied it. Labels the account
+ * applied to itself are its own settings, not moderation (the logged-out
+ * visibility setting writes !no-unauthenticated), so a scan keeps only the
+ * labels someone else applied. A label without `src` is kept: without one
+ * there is no way to tell who applied it.
+ */
+export function otherAppliedLabelValues(
+	labels: Array<{ val: string; src?: string }>,
+	did: string
+): string[] {
+	return labels.filter((l) => l.src !== did).map((l) => l.val);
+}
+
+// !no-unauthenticated is the logged-out visibility privacy setting, not a moderation label; scans older than 1.2.6 still hold it as a plain value.
+export function warningLabels(labels: string[]): string[] {
+	return labels.filter((l) => l !== '!no-unauthenticated');
+}
+
 /** true / false, or null when the data needed isn't known (e.g. no activity yet). */
 export function evalClause(a: FollowAccount, c: Clause, now: Date): boolean | null {
 	switch (c.kind) {

@@ -434,6 +434,14 @@ describe('followerMix', () => {
 		expect(m.labeled).toBe(1);
 	});
 
+	it('counts a moderation label but not the logged-out privacy setting', () => {
+		const only = (labels: string[]): number =>
+			followerMix([profile({ postsCount: 1, followsCount: 10, followersCount: 10, labels })])
+				.labeled;
+		expect(only(['!no-unauthenticated'])).toBe(0);
+		expect(only(['spam'])).toBe(1);
+	});
+
 	it('the farm ratio must be strictly above 10 and follows strictly above 5000', () => {
 		expect(
 			followerMix([profile({ postsCount: 1, followsCount: 5000, followersCount: 100 })])

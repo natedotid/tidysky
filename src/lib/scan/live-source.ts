@@ -9,6 +9,7 @@ import type { Agent } from '@atproto/api';
 
 import { publicGet } from '#lib/atproto/public';
 import { CONFIG } from '#lib/config';
+import { otherAppliedLabelValues } from '#lib/filters/filters';
 import { HttpError } from '#lib/net/errors';
 import { authQueue, publicQueue, type RequestQueue } from '#lib/net/queue';
 
@@ -82,7 +83,8 @@ type DetailedProfile = {
 	followersCount?: number;
 	followsCount?: number;
 	postsCount?: number;
-	labels?: Array<{ val: string }>;
+	/** `src` is the DID of whoever applied the label. */
+	labels?: Array<{ val: string; src?: string }>;
 	/** Only on the signed-in read; the public AppView returns no viewer. */
 	viewer?: unknown;
 };
@@ -100,7 +102,8 @@ function toProfileLite(p: DetailedProfile, followsYou: boolean | null): ProfileL
 		postsCount: p.postsCount ?? null,
 		followsYou,
 		viewer: viewerFromProfile(p),
-		labels: (p.labels ?? []).map((l) => l.val)
+		// Self-labels are the account's own settings, not moderation.
+		labels: otherAppliedLabelValues(p.labels ?? [], p.did)
 	};
 }
 

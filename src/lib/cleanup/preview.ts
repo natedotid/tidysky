@@ -6,6 +6,7 @@
  */
 
 import { compact, plural, rate, relativeDays } from '#lib/format';
+import { warningLabels } from '#lib/filters/filters';
 import { listHref } from '#lib/insights/following';
 import { interactionWindowLabels, type InteractionWindow } from '#lib/scan/interaction-window';
 import type { FollowAccount, InteractionKind } from '#lib/scan/types';
@@ -114,7 +115,8 @@ export function buildPreview(a: FollowAccount, win: InteractionWindow): Preview 
 				href: listHref(v.blockingByList.uri)
 			});
 	}
-	for (const label of a.labels) why.push({ text: `Has a label: ${label}`, href: null });
+	for (const label of warningLabels(a.labels))
+		why.push({ text: `Has a label: ${label}`, href: null });
 
 	const facts: PreviewFact[] = [
 		{ label: 'Followers', value: a.followersCount === null ? '—' : compact(a.followersCount) },

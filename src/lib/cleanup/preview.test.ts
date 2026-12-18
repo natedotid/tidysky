@@ -213,6 +213,16 @@ describe('buildPreview', () => {
 		]);
 	});
 
+	it('hides the logged-out visibility setting stored by older scans', () => {
+		// !no-unauthenticated is a privacy preference, not moderation. Rows
+		// scanned before 1.2.6 still hold it, so hide it wherever labels show.
+		const p = buildPreview(acc({ labels: ['!no-unauthenticated'] }), { kind: 'full' });
+		expect(p.why).toEqual([]);
+		expect(
+			buildPreview(acc({ labels: ['!no-unauthenticated', 'spam'] }), { kind: 'full' }).why
+		).toEqual([{ text: 'Has a label: spam', href: null }]);
+	});
+
 	it('uses the singular for counts of one', () => {
 		const p = buildPreview(
 			acc({

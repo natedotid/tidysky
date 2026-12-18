@@ -130,6 +130,68 @@ describe('LiveSource.getProfiles', () => {
 	});
 });
 
+describe('LiveSource.getProfiles labels', () => {
+	afterEach(() => {
+		vi.unstubAllGlobals();
+	});
+
+	it('keeps only the labels someone else applied', async () => {
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(
+				async () =>
+					new Response(JSON.stringify({ relationships: [] }), {
+						status: 200,
+						headers: { 'content-type': 'application/json' }
+					})
+			)
+		);
+		const agent = {
+			app: {
+				bsky: {
+					actor: {
+						getProfiles: async () => ({
+							data: {
+								profiles: [
+									{
+										did: 'did:plc:a',
+										handle: 'a.bsky.social',
+										labels: [
+											// The account's own logged-out visibility setting:
+											// a privacy preference, not moderation.
+											{ val: '!no-unauthenticated', src: 'did:plc:a' },
+											// Even a content warning the account applied to
+											// itself is its own label, not a labeler's.
+											{ val: 'porn', src: 'did:plc:a' }
+										]
+									},
+									{
+										did: 'did:plc:b',
+										handle: 'b.bsky.social',
+										labels: [
+											// A labeler's label: kept.
+											{ val: 'spam', src: 'did:plc:labeler' },
+											// No src: kept, we can't tell who applied it.
+											{ val: '!warn' }
+										]
+									}
+								]
+							}
+						})
+					}
+				}
+			}
+		} as unknown as Agent;
+
+		const source = new LiveSource(ME, agent);
+		const profiles = await source.getProfiles(['did:plc:a', 'did:plc:b']);
+
+		const byDid = new Map(profiles.map((p) => [p.did, p]));
+		expect(byDid.get('did:plc:a')?.labels).toEqual([]);
+		expect(byDid.get('did:plc:b')?.labels).toEqual(['spam', '!warn']);
+	});
+});
+
 describe('LiveSource.listFollowRecords', () => {
 	it('reads did:web subjects and takes the rkey from the record URI', async () => {
 		const agent = {
