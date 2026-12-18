@@ -5,7 +5,11 @@
 	"type": "module",
 	"license": "MIT",
 	"author": "Nate Kirk (https://nate.id)",
-	"repository": "github:natedotid/tidysky",
+	"repository": {
+		"type": "git",
+		"url": "git+https://tangled.org/nate.id/tidysky"
+	},
+	"bugs": "https://tangled.org/nate.id/tidysky/issues",
 	"homepage": "https://tidysky.io",
 	"scripts": {
 		"dev": "vite dev",

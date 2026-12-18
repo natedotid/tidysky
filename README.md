@@ -4,6 +4,10 @@ TidySky is a set of free, private tools to understand and tidy the accounts
 you follow on Bluesky. It runs entirely in your browser: there is no
 TidySky server, and nothing you do is sent anywhere except to Bluesky.
 
+The code lives at [https://tangled.org/nate.id/tidysky](https://tangled.org/nate.id/tidysky),
+and the GitHub repository ([https://github.com/natedotid/tidysky](https://github.com/natedotid/tidysky))
+is an archived copy.
+
 - Live: [https://tidysky.io](https://tidysky.io)
 - Try it without signing in (demo mode, fake data):
   [https://tidysky.io/insights?demo=1](https://tidysky.io/insights?demo=1)

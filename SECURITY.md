@@ -6,8 +6,9 @@ misconfiguration that exposes something, please report it privately.
 
 ## Reporting
 
-Use the **Security** tab on this repository (GitHub's private
-vulnerability reporting) rather than a public issue.
+Tangled has no private vulnerability reporting, so please report security
+problems by email to root@nate.id, and never in a public issue. Expect a
+reply within a week.
 
 ## Scope
 

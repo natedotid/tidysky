@@ -1,7 +1,9 @@
 # Contributing
 
 Thanks for taking a look. TidySky is a small project, and feedback is
-welcome.
+welcome. Issues and pull requests happen on Tangled, at
+[https://tangled.org/nate.id/tidysky](https://tangled.org/nate.id/tidysky),
+and they need an atproto account; a Bluesky account works.
 
 ## Issues first
 
