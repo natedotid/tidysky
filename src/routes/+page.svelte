@@ -137,7 +137,7 @@
 		<a href={resolve('/privacy')}>Privacy</a>
 		<span class="sep" aria-hidden="true">·</span>
 		<a
-			href="https://github.com/natedotid/tidysky"
+			href="https://tangled.org/nate.id/tidysky"
 			target="_blank"
 			rel="external noopener noreferrer"
 		>

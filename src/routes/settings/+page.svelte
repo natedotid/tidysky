@@ -332,7 +332,7 @@
 			<a href={resolve('/privacy')}>Privacy</a>
 			<span class="sep" aria-hidden="true">·</span>
 			<a
-				href="https://github.com/natedotid/tidysky"
+				href="https://tangled.org/nate.id/tidysky"
 				target="_blank"
 				rel="external noopener noreferrer"
 			>
@@ -350,11 +350,11 @@
 			</a>
 			or
 			<a
-				href="https://github.com/natedotid/tidysky/issues"
+				href="https://tangled.org/nate.id/tidysky/issues"
 				target="_blank"
 				rel="external noopener noreferrer"
 			>
-				open an issue on GitHub
+				open an issue on Tangled
 			</a>.
 		</p>
 	</section>

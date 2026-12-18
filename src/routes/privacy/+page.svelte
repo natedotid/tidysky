@@ -97,11 +97,11 @@
 		<p>
 			TidySky's code is open source, so you can check all of this yourself:
 			<a
-				href="https://github.com/natedotid/tidysky"
+				href="https://tangled.org/nate.id/tidysky"
 				target="_blank"
 				rel="external noopener noreferrer"
 			>
-				github.com/natedotid/tidysky
+				tangled.org/nate.id/tidysky
 			</a>.
 		</p>
 	</section>
